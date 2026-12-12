@@ -1,0 +1,12 @@
+@import url(../panel.css);
+.license { width:100%; max-width:640px; margin:0 auto; padding:32px 18px; }
+.license-brand { width:150px; margin:0 auto 18px; }
+.license-brand .dengshen-wordmark { --wordmark-width:96px; }
+.license .page-header { min-height:70px; }
+.license .page-header h2 { font-size:24px; }
+.license .controls { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.license .controls input { flex:1; width:auto; margin-top:0; }
+#state { margin:14px 0 4px; color:var(--ice-strong); font-size:15px; font-weight:650; }
+#state[data-error] { color:var(--red); }
+#expiration:empty { display:none; }
+#payment-status { color:var(--amber-soft); }

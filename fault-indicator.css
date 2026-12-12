@@ -1,0 +1,14 @@
+/* Background diagnostics stay compact; a click shows its restart result inline. */
+#x-assistant-float :is(.module-issue,.workspace-notice,.service-summary) {
+  position:absolute; width:1px; height:1px; overflow:hidden;
+  clip-path:inset(50%); white-space:nowrap; pointer-events:none;
+}
+#x-assistant-float .module-issue[data-action-feedback=true]:not([hidden]) {
+  position:static; grid-column:1/-1; width:auto; height:auto;
+  clip-path:none; white-space:normal; overflow-wrap:anywhere; color:#ffe2a5;
+  padding:2px 3px 5px; font-size:11px; line-height:1.45;
+}
+#x-assistant-float[data-console-fault=true] .master-control>button {
+  border-color:#e3ab63; color:#ffedce;
+  background:linear-gradient(155deg,#6b4826,#3e291c 70%,#2b2119);
+}

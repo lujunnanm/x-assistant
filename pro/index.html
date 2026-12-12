@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>灯神 · 授权</title><link rel="icon" type="image/png" href="../icons/dengshen-brand-favicon.png"><link rel="stylesheet" href="../wordmark.css"><link rel="stylesheet" href="style.css"><script type="module" src="panel.mjs"></script></head>
+<body><main class="license">
+<h1 class="brand-key license-brand"><span class="dengshen-wordmark" role="img" aria-label="灯神"><img class="dengshen-stroke dengshen-stroke--deng" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--shen" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--dot" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""></span></h1>
+<header class="page-header"><h2>授权</h2><a class="button secondary" href="../panel.html">返回控制台</a></header>
+<section aria-labelledby="license-heading"><div class="section-heading"><h2 id="license-heading">浏览器授权</h2></div><p class="hint">一卡只绑定一个 Chrome 用户资料。换浏览器、换用户资料或重装扩展后，请联系管理员解绑。激活不会自动启动任何模块。</p>
+<p id="state" role="status" aria-live="polite">正在核对浏览器授权…</p><p id="expiration" class="hint"></p>
+<form id="activate" hidden><label for="code">激活码</label><div class="controls"><input id="code" type="text" required maxlength="35" autocomplete="off" spellcheck="false" placeholder="DB-…"><button id="submit" type="submit">激活</button></div></form>
+<div class="controls"><button type="button" id="refresh" class="secondary">重新检查</button><button type="button" id="buy">去爱发电购买／续费</button><button type="button" id="renew" hidden>一键续费本机</button></div>
+<p id="payment-status" role="status" aria-live="polite" hidden></p>
+<div id="card-info" hidden></div>
+</section>
+</main></body></html>

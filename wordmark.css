@@ -1,0 +1,22 @@
+/* One composition for the floating switch and the settings-panel wordmark. */
+.dengshen-wordmark {
+  position:relative; display:block; width:var(--wordmark-width,112px); max-width:100%;
+  aspect-ratio:2; pointer-events:none;
+}
+.dengshen-wordmark .dengshen-stroke {
+  position:absolute; inset:0; display:block; width:100%; height:100%;
+  max-width:none; object-fit:contain;
+}
+/* Separate the original gold strokes for spacing and preserve the independent 礻 dot. */
+.dengshen-wordmark .dengshen-stroke--deng {
+  clip-path:polygon(0 0,56.3% 0,56.3% 39%,50% 58%,50% 100%,0 100%);
+  translate:-8.57% -2.86%;
+}
+.dengshen-wordmark .dengshen-stroke--shen {
+  clip-path:polygon(56.3% 0,64% 0,64% 24%,72.3% 18.5%,73% 0,100% 0,100% 100%,50% 100%,50% 58%,56.3% 39%);
+  translate:8.57% 0;
+}
+.dengshen-wordmark .dengshen-stroke--dot {
+  clip-path:polygon(64% 0,73% 0,72.3% 18.5%,64% 24%);
+  translate:6.14% -5.71%;
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>删帖管理 · 灯神</title>
+  <link rel="icon" type="image/png" href="icons/dengshen-brand-favicon.png">
+  <link rel="stylesheet" href="wordmark.css">
+  <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="deletion.css">
+</head>
+<body>
+<div class="workspace">
+  <aside class="sidebar" aria-label="灯神导航">
+    <header class="brand"><h1 class="brand-title brand-key"><span class="dengshen-wordmark" role="img" aria-label="灯神"><img class="dengshen-stroke dengshen-stroke--deng" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--shen" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--dot" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""></span></h1></header>
+    <nav aria-label="删帖管理导航">
+      <a href="deletion.html" aria-current="true">删帖管理</a>
+      <a href="#history">操作记录</a>
+      <a href="panel.html">返回设置</a>
+    </nav>
+  </aside>
+  <main>
+    <header class="page-header"><h2>删帖管理</h2></header>
+    <section aria-labelledby="scan-title">
+      <div class="section-heading"><h2 id="scan-title">1. 扫描我的原创帖</h2></div>
+      <p class="hint">打开专用资料页滚动读取，只生成清单，不会删帖。回帖、转帖、引用帖不在范围内。删帖不暂停发帖、互动、回帖和回关模块。</p>
+      <div class="bar"><button type="button" id="scan">扫描我的帖子</button><button type="button" id="stop" class="secondary" disabled>停止</button></div>
+      <details><summary>用本人帖子链接补查较早的内容</summary><label for="own-links">每行一条完整 X 原帖链接（最多 500 条）</label><textarea id="own-links" rows="3"></textarea><button type="button" class="secondary" id="verify-links">只读核验这些链接</button></details>
+      <p id="status" role="status" aria-live="polite">尚未扫描。</p>
+    </section>
+    <section aria-labelledby="filter-title">
+      <div class="section-heading"><h2 id="filter-title">2. 筛选</h2><button type="button" id="filter-reset" class="secondary">清除条件</button></div>
+      <div class="filter-grid">
+        <label>包含关键词（任一即可，空格或换行分隔）<textarea id="f-include" rows="2" placeholder="例如：互关 交友 抽奖"></textarea></label>
+        <label>排除关键词（含任一就不选）<textarea id="f-exclude" rows="2"></textarea></label>
+        <label>曝光量不超过<input id="f-views" type="number" min="0" step="1" inputmode="numeric" placeholder="不限"></label>
+        <div class="filter-checks">
+          <label class="check-option"><input type="checkbox" id="f-friend">只看交友 / 互关帖</label>
+          <label class="check-option"><input type="checkbox" id="f-dup">只看重复帖（每组保留一条不删）</label>
+          <label class="sub-option">保留哪一条<select id="f-keep"><option value="oldest">最早发的</option><option value="newest">最新发的</option><option value="views">曝光最高的</option></select></label>
+          <label class="check-option sub-option"><input type="checkbox" id="f-loose">判断重复时忽略话题标签、链接和表情</label>
+        </div>
+      </div>
+      <p class="hint">条件同时满足才算符合。曝光量未显示的帖子不会被曝光条件选中。</p>
+    </section>
+    <section aria-labelledby="preview-title">
+      <div class="section-heading"><h2 id="preview-title">3. 勾选要删除的帖子</h2><button type="button" id="export-plan" class="secondary" disabled>导出清单</button></div>
+      <div id="summary" aria-live="polite"></div>
+      <div class="bar"><button type="button" id="select-shown" class="secondary" disabled>勾选全部筛选结果</button><button type="button" id="unselect-shown" class="secondary" disabled>取消筛选结果的勾选</button><button type="button" id="unselect-all" class="secondary" disabled>清空全部勾选</button></div>
+      <div id="matched" class="preview-list" aria-label="符合条件的原创帖"></div>
+      <details id="unverified-box"><summary>未能核实的帖子（<span id="unverified-count">0</span>）</summary>
+        <p class="hint">通常是长帖被折叠或卡片没加载完整，暂时不能删除。可以打开详情页逐条核实，核实后会加入上面的清单。</p>
+        <button type="button" class="secondary" id="verify-unverified" disabled>核实这些帖子（最多 500 条）</button>
+        <div id="unverified" class="preview-list" aria-label="未能核实，不可自动删除"></div></details>
+      <div class="actions"><button type="button" id="prepare" class="danger" disabled>删除已勾选的帖子…</button></div>
+    </section>
+    <section id="history" aria-labelledby="history-title">
+      <div class="section-heading"><h2 id="history-title">操作记录</h2></div>
+      <div id="progress" role="status" aria-live="polite"></div>
+      <div id="status-ledger" aria-label="删除记录"></div>
+    </section>
+  </main>
+</div>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-summary confirm-warning">
+  <h2 id="confirm-title">永久删除所选帖子？</h2>
+  <div id="confirm-summary"></div>
+  <p id="confirm-warning">仅永久删除本人原创帖，无法撤销。每条删除前会重新打开核对，结果未知时立即停止，不会重试。</p>
+  <label for="confirm-account">输入此次预览的 X 账号以确认<input id="confirm-account" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="@用户名"></label>
+  <div class="bar"><button type="button" id="cancel-confirm" class="secondary" autofocus>取消</button><button type="button" id="approve" class="danger" disabled>确认永久删除</button></div>
+</dialog>
+<script type="module" src="deletion-panel.mjs?independent=1"></script>
+</body>
+</html>

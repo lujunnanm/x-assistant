@@ -1,0 +1,10 @@
+[hidden]{display:none!important}
+#device-gate{box-sizing:border-box;width:min(520px,calc(100% - 32px));margin:clamp(20px,8vh,88px) auto;padding:22px;border:1px solid var(--edge);border-radius:16px;background:var(--shell-bg);box-shadow:var(--shell-shadow)}
+#device-gate .license-brand{width:150px;margin:0 auto 16px}
+#device-gate .license-brand .dengshen-wordmark{--wordmark-width:96px}
+#device-gate h1{margin:0 0 8px;font-size:18px;text-align:center}
+#device-gate>.hint{text-align:center}
+#device-status{margin:8px 0 14px;color:var(--ice-strong);font-size:14px;font-weight:650;text-align:center}
+#device-payment-status{color:var(--amber-soft)}
+#device-form button{margin-top:10px}
+#device-open{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}

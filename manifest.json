@@ -1,0 +1,313 @@
+{
+  "manifest_version": 3,
+  "name": "灯神",
+  "version": "6.0.0",
+  "description": "自动化 X 运营插件",
+  "permissions": [
+    "storage",
+    "alarms",
+    "activeTab",
+    "scripting",
+    "unlimitedStorage"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "打开灯神",
+    "default_icon": {
+      "16": "icons/dengshen-black-16.png",
+      "32": "icons/dengshen-black-32.png",
+      "48": "icons/dengshen-black-48.png",
+      "128": "icons/dengshen-black-128.png"
+    }
+  },
+  "options_page": "panel.html",
+  "host_permissions": [
+    "https://x.com/*",
+    "https://api.deepseek.com/*",
+    "https://api.github.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://pbs.twimg.com/*",
+    "https://video.twimg.com/*",
+    "https://www.zhihu.com/*",
+    "https://zhuanlan.zhihu.com/*",
+    "https://*.zhimg.com/*",
+    "https://*.toutiaoimg.com/*",
+    "https://*.toutiaovod.com/*",
+    "https://q0.itc.cn/*",
+    "https://q1.itc.cn/*",
+    "https://q2.itc.cn/*",
+    "https://q3.itc.cn/*",
+    "https://q4.itc.cn/*",
+    "https://q5.itc.cn/*",
+    "https://q6.itc.cn/*",
+    "https://q7.itc.cn/*",
+    "https://q8.itc.cn/*",
+    "https://q9.itc.cn/*",
+    "https://p0.itc.cn/*",
+    "https://p1.itc.cn/*",
+    "https://p2.itc.cn/*",
+    "https://p3.itc.cn/*",
+    "https://p4.itc.cn/*",
+    "https://p5.itc.cn/*",
+    "https://p6.itc.cn/*",
+    "https://p7.itc.cn/*",
+    "https://p8.itc.cn/*",
+    "https://p9.itc.cn/*",
+    "https://*.vod.tv.itc.cn/*",
+    "https://nimg.ws.126.net/*",
+    "https://dingyue.ws.126.net/*",
+    "https://cms-bucket.ws.126.net/*",
+    "https://img1.126.net/*",
+    "https://img2.126.net/*",
+    "https://img3.126.net/*",
+    "https://hn.algolia.com/*",
+    "https://www.qbitai.com/*",
+    "https://openai.com/*",
+    "https://techcrunch.com/*",
+    "https://dengshen-browser-license.lujunnanm.workers.dev/*",
+    "https://wx1.sinaimg.cn/*",
+    "https://wx2.sinaimg.cn/*",
+    "https://wx3.sinaimg.cn/*",
+    "https://wx4.sinaimg.cn/*",
+    "https://ww1.sinaimg.cn/*",
+    "https://ww2.sinaimg.cn/*",
+    "https://ww3.sinaimg.cn/*",
+    "https://ww4.sinaimg.cn/*",
+    "https://ws1.sinaimg.cn/*",
+    "https://ws2.sinaimg.cn/*",
+    "https://ws3.sinaimg.cn/*",
+    "https://ws4.sinaimg.cn/*",
+    "https://g.us.sinaimg.cn/*",
+    "https://*.quoracdn.net/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://*.quora.com/*"],
+      "exclude_matches": [
+        "https://help.quora.com/*",
+        "https://business.quora.com/*",
+        "https://company.quora.com/*",
+        "https://ads.quora.com/*",
+        "https://developers.quora.com/*"
+      ],
+      "js": ["runtime-client.js", "quora-source.js", "quora-dom.js", "quora-toggle.js"],
+      "css": ["timeline-copy.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "workbench/capture.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://grok.com/*"
+      ],
+      "js": [
+        "workbench/grok-page.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "time-policy.js",
+        "time-client.js",
+        "interaction-preferences.js",
+        "interaction-core.js",
+        "interaction-fallback-library.js",
+        "runtime-client.js",
+        "posting-native.js",
+        "posting-receipt.js",
+        "popup-guard.js",
+        "task-utils.js",
+        "action-client.js",
+        "x-dom.js",
+        "reply-preparation.js",
+        "deletion-dom.js",
+        "reply-engine.js",
+        "reply-quota.js",
+        "notification-policy.js",
+        "service-policy.js",
+        "workspace-policy.js",
+        "view.js",
+        "pro/overlay-gate.js",
+        "home-timeline.js",
+        "timeline-copy.js",
+        "overlay.js",
+        "notifications.js",
+        "reply-sweep.js",
+        "posting.js",
+        "notifications-driver.js",
+        "module-entry.js",
+        "followback.js",
+        "workspace.js",
+        "timeline-search.js",
+        "console.js"
+      ],
+      "css": [
+        "timeline-copy.css",
+        "timeline-search.css",
+        "wordmark.css",
+        "overlay.css",
+        "fault-indicator.css",
+        "pro/overlay-gate.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "thread-ownership.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/*"
+      ],
+      "js": [
+        "runtime-client.js",
+        "zhihu-dom.js",
+        "zhihu-copy.js"
+      ],
+      "css": [
+        "timeline-copy.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.toutiao.com/article/*",
+        "https://www.toutiao.com/w/*",
+        "https://www.toutiao.com/video/*"
+      ],
+      "js": [
+        "runtime-client.js",
+        "toutiao-source.js",
+        "toutiao-dom.js",
+        "toutiao-copy.js"
+      ],
+      "css": [
+        "timeline-copy.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.sohu.com/a/*",
+        "https://tv.sohu.com/v/*",
+        "https://tv.sohu.com/20*"
+      ],
+      "js": [
+        "runtime-client.js",
+        "sohu-source.js",
+        "sohu-dom.js",
+        "toutiao-copy.js"
+      ],
+      "css": [
+        "timeline-copy.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.163.com/dy/article/*",
+        "https://www.163.com/*/article/*",
+        "https://news.163.com/dy/article/*",
+        "https://news.163.com/article/*",
+        "https://news.163.com/*/*.html"
+      ],
+      "js": [
+        "runtime-client.js",
+        "netease-source.js",
+        "netease-dom.js",
+        "toutiao-copy.js"
+      ],
+      "css": [
+        "timeline-copy.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://weibo.com/*",
+        "https://www.weibo.com/*"
+      ],
+      "js": [
+        "runtime-client.js",
+        "weibo-source.js",
+        "weibo-dom.js",
+        "weibo-toggle.js",
+        "page-heat.js"
+      ],
+      "css": [
+        "timeline-copy.css",
+        "page-heat.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/*",
+        "https://www.toutiao.com/*",
+        "https://www.sohu.com/*",
+        "https://news.sohu.com/*",
+        "https://tv.sohu.com/*",
+        "https://www.163.com/*",
+        "https://news.163.com/*"
+      ],
+      "js": [
+        "page-heat.js"
+      ],
+      "css": [
+        "page-heat.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "short_name": "灯神",
+  "icons": {
+    "16": "icons/dengshen-black-16.png",
+    "32": "icons/dengshen-black-32.png",
+    "48": "icons/dengshen-black-48.png",
+    "128": "icons/dengshen-black-128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/dengshen-black-48.png",
+        "post-images/*.jpg",
+        "icons/stone-grain.png",
+        "icons/dengshen-switch-wordmark.png",
+        "post-images/*.jpeg",
+        "post-images/*.png",
+        "post-images/*.webp"
+      ],
+      "matches": [
+        "https://x.com/*"
+      ]
+    }
+  ],
+  "version_name": "6.6",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3ae8eQOZPqD8ai6HiP33iZvTlMh/gwc2vGWjmcZwP4mia84BUFwtGD2asC8C5gu/YEyp3H7evUsWxUQcJyP+2M18EopkpnAJWGxMFSOyeyJI53C8UPshJ84FtqQO61b5YazX5T16zoNum/SoXwQq3iEEObwcxefh0Dvii+DrniZkTcs1syXgFrQdam/SHUNasZT2TliAcD8G7XpKScdfFLdJvLnfX3yL0dx2FAhykEh2tMajk3cQ7fsF4R+O2rnQ/GnXjU9kUKAQYMbRFpQ6e/T+GntfxmGVYuPUeaANVcHUwDXToBM8KKro0o7eGhpay+3xriDFGsecfbkWHdEoOwIDAQAB"
+}

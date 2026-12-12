@@ -1,0 +1,5 @@
+/* Inset outline doesn't affect native card layout or intercept clicks. */
+[data-sacred-page-hot="1"],[data-sacred-page-hot="2"],[data-sacred-page-hot="3"] {
+  outline:2px solid #d99b3e !important;
+  outline-offset:-2px !important;
+}

@@ -1,0 +1,25 @@
+/* 6.5: 「+」统一使用灯神渐变红（与控制台「停止全部模块」同一套 --rim-red），X / 知乎 / 头条 / 搜狐 / 网易 / 微博 / Quora 外观一致。
+   关键属性加 !important，避免被各网站自己的 button 样式覆盖；尺寸仍按各站点排版分别设置。 */
+button.x-assistant-copy-post{
+ -webkit-appearance:none;appearance:none;box-sizing:border-box!important;
+ display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-width:0;margin:0;padding:0!important;
+ border:0!important;border-radius:9999px!important;outline:0;cursor:pointer;
+ font:700 22px/1 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif!important;letter-spacing:0!important;text-indent:0!important;text-shadow:none!important;text-transform:none!important;
+ background:linear-gradient(145deg,#ff9eac,#ff4e6d 45%,#be263b 78%,#ff6c82) center/.72em .72em no-repeat!important;
+ -webkit-background-clip:text!important;background-clip:text!important;
+ color:transparent!important;-webkit-text-fill-color:transparent!important;
+ box-shadow:none;transition:box-shadow .15s ease,transform .12s ease,opacity .15s ease;
+}
+button.x-assistant-copy-post:hover:not(:disabled){box-shadow:inset 0 0 0 999px rgba(255,78,109,.16)}
+button.x-assistant-copy-post:active:not(:disabled){transform:scale(.9)}
+button.x-assistant-copy-post:focus-visible{outline:2px solid #ff4e6d;outline-offset:2px}
+button.x-assistant-copy-post:disabled{cursor:default}
+button.x-assistant-copy-post[data-state="busy"]{opacity:.7;font-size:16px!important;letter-spacing:1px!important;background-size:100% 100%!important}
+/* 已入库：绿色对勾；出错：纯红叹号（X 的出错状态直接用提示文字作 state） */
+button.x-assistant-copy-post[data-state="saved"]{background:none!important;color:rgb(0,186,124)!important;-webkit-text-fill-color:rgb(0,186,124)!important}
+button.x-assistant-copy-post:not([data-state="ready"]):not([data-state="busy"]):not([data-state="saved"]){background:none!important;color:#e0314b!important;-webkit-text-fill-color:#e0314b!important}
+/* 各站点排版尺寸 */
+.sacred-toutiao-copy,.sacred-sohu-copy,.sacred-netease-copy{display:inline-grid!important;vertical-align:middle;margin-inline-start:8px}
+.sacred-zhihu-copy{vertical-align:middle}
+.sacred-weibo-copy{display:inline-grid!important;vertical-align:middle;margin-inline-start:4px;width:26px;height:26px;flex:0 0 26px;font-size:19px!important}
+.sacred-quora-copy{display:inline-grid!important;vertical-align:middle;margin-inline-start:5px;width:28px;height:28px;flex:0 0 28px;font-size:20px!important}

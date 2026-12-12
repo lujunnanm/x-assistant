@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>灯神 · AI 工作台（开发中）</title>
+ <link rel="icon" href="../icons/dengshen-brand-favicon.png">
+ <link rel="stylesheet" href="../wordmark.css">
+ <link rel="stylesheet" href="workbench.css">
+</head>
+<body>
+<main id="developer-lock-panel" class="workbench-unavailable" aria-labelledby="workbench-title">
+ <section class="card">
+  <div class="brand-key"><span class="dengshen-wordmark" role="img" aria-label="灯神"><img class="dengshen-stroke dengshen-stroke--deng" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--shen" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--dot" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""></span></div>
+  <h1 id="workbench-title">AI 工作台</h1>
+  <p class="workbench-state">开发中 · 暂未开放</p>
+  <p>没有开发者密码仍可正常使用灯神的其他功能。</p>
+  <details id="developer-details">
+   <summary>开发者解锁</summary>
+   <form id="developer-unlock">
+    <label>工作台密码<input id="developer-password" type="password" autocomplete="off" required minlength="15" maxlength="256" spellcheck="false"></label>
+    <div class="bar"><button type="submit">解锁工作台</button></div>
+   </form>
+   <p id="developer-message" role="status" aria-live="polite"></p>
+  </details>
+  <a class="button ghost" href="../panel.html">返回灯神设置</a>
+ </section>
+</main>
+<div class="shell" hidden inert>
+ <aside class="sidebar">
+  <h1 class="brand-key"><span class="dengshen-wordmark" role="img" aria-label="灯神"><img class="dengshen-stroke dengshen-stroke--deng" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--shen" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--dot" src="../icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""></span></h1>
+  <p class="wb-sub">AI 工作台</p>
+  <nav id="nav" aria-label="工作台导航">
+   <a href="#overview">总览</a>
+   <a href="#news">资讯雷达</a>
+   <a href="#posts">爆帖库</a>
+   <a href="#grok">Grok 情报员</a>
+   <a href="#topics">选题挖掘</a>
+   <a href="#write">写作台</a>
+   <a href="#drafts">草稿库</a>
+   <a href="#styles">对标蒸馏</a>
+   <a href="#setup">设置</a>
+  </nav>
+  <div class="side-links">
+   <button id="developer-lock" class="ghost" type="button">锁定工作台</button>
+   <a href="../panel.html#library">发帖文案库 ↗</a>
+   <a href="../panel.html#ai">灯神设置 ↗</a>
+  </div>
+ </aside>
+ <main>
+  <div id="message" role="status" aria-live="polite" hidden></div>
+
+  <section data-view="overview" aria-labelledby="h-overview">
+   <header><h2 id="h-overview">总览</h2></header>
+   <div id="stats" class="stats"></div>
+   <div class="card"><h3>今天的流程</h3>
+    <ol class="flow">
+     <li><div><b>收资讯</b><small>官方、媒体和 Hacker News 热帖，后台定时更新。</small></div><button data-act="refresh-news">立即刷新</button></li>
+     <li><div><b>收爆帖</b><small>你刷 X 时自动收录对标账号和 AI 爆帖；也可以让 Grok 出去搜。</small></div><a class="button ghost" href="#grok">叫 Grok 去搜</a></li>
+     <li><div><b>找问题</b><small>从帖子、回复和资讯里挖用户最关心的问题。</small></div><a class="button ghost" href="#topics">去挖选题</a></li>
+     <li><div><b>写推文</b><small>选问题和风格，补上你自己的观点，检查后导入文案库。</small></div><a class="button ghost" href="#write">去写稿</a></li>
+    </ol>
+   </div>
+   <div class="card"><h3>运行状态</h3><ul id="health" class="health"></ul></div>
+  </section>
+
+  <section data-view="news" aria-labelledby="h-news" hidden>
+   <header><h2 id="h-news">资讯雷达</h2><div class="bar"><button data-act="refresh-news">立即刷新</button></div></header>
+   <div id="source-status" class="chips"></div>
+   <div class="toolbar">
+    <label>来源<select id="news-source"></select></label>
+    <label class="grow">搜索<input id="news-search" type="search" placeholder="标题关键词"></label>
+    <button id="news-topic" class="ghost" disabled>用勾选的资讯建选题</button>
+   </div>
+   <div id="news-list" class="list"></div>
+  </section>
+
+  <section data-view="posts" aria-labelledby="h-posts" hidden>
+   <header><h2 id="h-posts">爆帖库</h2><span id="posts-count" class="hint"></span></header>
+   <p class="hint">打开 x.com 正常浏览即可收录：对标账号的帖子全收，其他帖子要命中 AI 关键词并达到热度门槛。点进帖子详情页并下滑，会一并收下回复。</p>
+   <div class="toolbar">
+    <label>范围<select id="posts-filter"><option value="all">全部</option><option value="bench">对标账号</option><option value="hot">其他爆帖</option><option value="unverified">未核验</option><option value="starred">已收藏</option></select></label>
+    <label>排序<select id="posts-sort"><option value="heat">热度</option><option value="time">发帖时间</option></select></label>
+    <label class="grow">搜索<input id="posts-search" type="search" placeholder="正文或作者"></label>
+   </div>
+   <details class="card"><summary>手动添加一条帖子</summary>
+    <label>帖子链接<input id="manual-url" type="url" placeholder="https://x.com/用户名/status/…"></label>
+    <label>帖子正文<textarea id="manual-text" rows="4"></textarea></label>
+    <button id="manual-add">添加</button>
+   </details>
+   <div id="post-list" class="list"></div>
+  </section>
+
+  <section data-view="grok" aria-labelledby="h-grok" hidden>
+   <header><h2 id="h-grok">Grok 情报员</h2><span class="hint">用你闲置的 Grok Bot 和 Grok</span></header>
+   <div class="card"><h3>① 给 Grok Bot 建一次常驻任务</h3>
+    <p class="hint">复制下面的指令发给任意一个 Bot，它会建好“每天两次 + webhook 触发”的例程。每次运行都消耗 Grok 的周用量。</p>
+    <div class="bar"><button data-copy="setup">复制建例程指令</button></div>
+    <details><summary>查看指令内容</summary><textarea id="setup-preview" rows="12" readonly></textarea></details>
+   </div>
+   <div class="card"><h3>② 一键叫 Grok Bot 出去搜</h3>
+    <p class="hint">请登录自己的 Grok，打开自己创建的例程，把 Webhook URL 和密钥一同填入。接入只保存在当前浏览器，重新激活或切换授权后需要重新接入。结果出现在你自己的 Bot 对话里。</p>
+    <label>Webhook URL<input id="hook-url" type="url" placeholder="https://…" autocomplete="off"></label>
+    <label>Webhook 密钥<input id="hook-key" type="password" placeholder="粘贴密钥" autocomplete="off" spellcheck="false"></label>
+    <div class="bar"><button id="hook-save">保存我的接入</button><button id="hook-clear" class="ghost">断开 Grok</button><span id="hook-status" class="hint"></span></div>
+    <div class="toolbar">
+     <label>任务<select id="hook-task"><option value="radar">爆帖雷达</option><option value="accounts">对标账号新帖</option><option value="questions">用户最关心的问题</option></select></label>
+     <label class="grow">聚焦主题（可空）<input id="hook-topic" placeholder="例如：Claude Code 额度"></label>
+     <button id="hook-fire">叫它开工</button>
+    </div>
+   </div>
+   <div class="card"><h3>③ 随手问 Grok（grok.com 或 X 里的 Grok）</h3>
+    <div class="toolbar">
+     <label>任务<select id="ask-task"><option value="radar">爆帖雷达</option><option value="accounts">对标账号新帖</option><option value="questions">用户最关心的问题</option></select></label>
+     <label class="grow">聚焦主题（可空）<input id="ask-topic" placeholder="例如：ChatGPT Plus 涨价"></label>
+     <button data-copy="ask">复制指令</button>
+     <a class="button ghost" href="https://grok.com/" target="_blank" rel="noopener noreferrer">打开 Grok ↗</a>
+    </div>
+   </div>
+   <div class="card"><h3>④ 收回结果</h3>
+    <p class="hint">在 grok.com 或 X 的 Grok 页面，回复完成后左下角会出现“收进灯神工作台”。在 Grok Bot App 里则复制整个 json 代码块贴到这里。</p>
+    <label>Grok 的回复<textarea id="intel-text" rows="7" placeholder="粘贴含 dengshen-intel-v1 的回复"></textarea></label>
+    <div class="bar"><button id="intel-check" class="ghost">检查</button><button id="intel-apply" disabled>收进工作台</button></div>
+    <p id="intel-summary" class="hint" role="status"></p>
+   </div>
+  </section>
+
+  <section data-view="topics" aria-labelledby="h-topics" hidden>
+   <header><h2 id="h-topics">选题挖掘</h2></header>
+   <div class="toolbar">
+    <label>素材范围<select id="mine-window"><option value="24">最近 24 小时</option><option value="48" selected>最近 48 小时</option><option value="72">最近 3 天</option><option value="168">最近 7 天</option></select></label>
+    <button id="mine">用 DeepSeek 挖掘用户最关心的问题</button>
+    <span id="mine-status" class="hint"></span>
+   </div>
+   <div class="toolbar"><label class="grow">或自己记一个问题<input id="topic-new" placeholder="例如：20 美元的订阅现在该买哪个"></label><button id="topic-add" class="ghost">添加</button></div>
+   <div id="topic-list" class="list"></div>
+  </section>
+
+  <section data-view="write" aria-labelledby="h-write" hidden>
+   <header><h2 id="h-write">写作台</h2></header>
+   <div class="card">
+    <label>要回答的问题<select id="write-topic"></select></label>
+    <div id="write-evidence" class="evidence"></div>
+    <label>风格卡<select id="write-profile"></select></label>
+    <p id="write-profile-summary" class="hint"></p>
+    <label>我的观点和实测（建议填，这是原创性的来源）<textarea id="write-note" rows="4" placeholder="你的判断、亲自试过的结果、数字、立场。没填的话，稿子里不会出现“我试了”。"></textarea></label>
+    <div class="toolbar">
+     <label>篇幅<select id="write-length"><option value="short">短帖（280 以内）</option><option value="long">长帖</option></select></label>
+     <button id="write-deepseek">用 DeepSeek 写 3 条</button>
+     <button id="write-grok" class="ghost">复制给 Grok 写</button>
+    </div>
+    <details><summary>贴回 Grok 写的稿子</summary><label>Grok 的回复<textarea id="write-paste" rows="5"></textarea></label><button id="write-paste-apply" class="ghost">收为草稿</button></details>
+   </div>
+   <h3 id="write-results-title" hidden>刚写好的稿子</h3>
+   <div id="write-results" class="list"></div>
+  </section>
+
+  <section data-view="drafts" aria-labelledby="h-drafts" hidden>
+   <header><h2 id="h-drafts">草稿库</h2><span id="drafts-count" class="hint"></span></header>
+   <div class="toolbar"><label>范围<select id="drafts-filter"><option value="all">全部</option><option value="pending">未导入</option><option value="imported">已导入</option></select></label></div>
+   <div id="draft-list" class="list"></div>
+  </section>
+
+  <section data-view="styles" aria-labelledby="h-styles" hidden>
+   <header><h2 id="h-styles">对标蒸馏</h2></header>
+   <div class="card"><h3>用收集到的帖子重新蒸馏</h3>
+    <div class="toolbar"><label class="grow">对标账号<select id="distill-handle"></select></label><button id="distill">蒸馏这个账号</button></div>
+    <p id="distill-status" class="hint">内置风格卡是初稿（兴雨只抽到 5 条）。样本不够时，打开账号主页往下滑，或让 Grok 读取对标账号。</p>
+   </div>
+   <div id="profile-list" class="list"></div>
+  </section>
+
+  <section data-view="setup" aria-labelledby="h-setup" hidden>
+   <header><h2 id="h-setup">设置</h2></header>
+   <form id="settings" class="card">
+    <label class="check"><input id="s-capture" type="checkbox">浏览 X 时自动收录帖子</label>
+    <label>对标账号（一行一个）<textarea id="s-bench" rows="3"></textarea></label>
+    <label>AI 关键词（逗号或换行分隔）<textarea id="s-keywords" rows="4"></textarea></label>
+    <div class="grid">
+     <label>爆帖门槛：点赞<input id="s-likes" type="number" min="0"></label>
+     <label>或浏览<input id="s-views" type="number" min="0"></label>
+     <label>Grok 检索时间窗（小时）<input id="s-since" type="number" min="1" max="720"></label>
+    </div>
+    <p class="hint">DeepSeek 模型和思考模式在 <a href="../panel.html#ai">灯神设置 → AI 设置</a> 里选择。</p>
+    <fieldset><legend>资讯来源</legend><div id="s-sources"></div>
+     <div class="toolbar"><label>名称<input id="s-feed-name"></label><label class="grow">RSS / Atom 地址<input id="s-feed-url" type="url" placeholder="https://…"></label><button id="s-feed-add" type="button" class="ghost">添加来源</button></div>
+    </fieldset>
+    <label class="check"><input id="s-auto" type="checkbox">后台定时刷新资讯</label>
+    <label>刷新间隔（小时）<input id="s-interval" type="number" min="1" max="48"></label>
+    <label class="check"><input id="s-enabled" type="checkbox">导入文案库时默认设为“启用”（发帖模块开着时会自动发出）</label>
+    <div class="bar"><button type="submit">保存设置</button></div>
+   </form>
+   <div class="card"><h3>清理工作台数据</h3><p class="hint">只清工作台自己的数据，不动发帖文案库。点两次确认。</p>
+    <div class="bar"><button class="danger" data-clear="posts">清空爆帖库</button><button class="danger" data-clear="news">清空资讯</button><button class="danger" data-clear="topics">清空选题</button></div>
+   </div>
+  </section>
+ </main>
+</div>
+<script type="module" src="developer-unlock.js"></script>
+</body>
+</html>

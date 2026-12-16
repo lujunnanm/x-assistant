@@ -9,4 +9,28 @@
 #state { margin:14px 0 4px; color:var(--ice-strong); font-size:15px; font-weight:650; }
 #state[data-error] { color:var(--red); }
 #expiration:empty { display:none; }
-#payment-status { color:var(--amber-soft); }
+#contact-support #member-countdown{margin:12px 0 4px;color:#ffe3a8;font-size:clamp(19px,4.8vw,24px);font-weight:650;line-height:1.35;font-variant-numeric:tabular-nums}
+
+/* 仅布局：控件对齐、文本换行和窄屏适配。 */
+body:not(.ds-internal-page) main.license{width:min(100%,680px);margin:clamp(16px,5vh,48px) auto;padding:clamp(16px,4vw,32px);overflow-wrap:anywhere}
+body:not(.ds-internal-page) .license h1{font-size:22px;line-height:1.35;margin:0 0 16px}
+body:not(.ds-internal-page) .license p{font-size:14px;line-height:1.65}
+body:not(.ds-internal-page) .license a{display:inline-flex;align-items:center;min-height:40px}
+body.ds-internal-page main.license{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:16px;width:100%;max-width:656px;margin-inline:auto;padding:24px 32px}
+.ds-internal-page .license .license-brand{width:92px;margin:0}
+.ds-internal-page main.license .page-header{min-height:48px;min-width:0;margin:0;padding:0 0 8px;gap:8px}
+.ds-internal-page .license .page-header h2{margin:0;padding-inline-start:16px;font-size:22px;line-height:1.25}
+.ds-internal-page .license :is(.button,#refresh){min-height:40px;padding:8px 16px;white-space:nowrap}
+.ds-internal-page main.license > section.payment-shell{grid-column:1 / -1;min-width:0;margin:16px 0 0;padding:0}
+.license .sync-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:12px;padding-top:12px}
+.license #state{flex:1 1 8em;min-width:0;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+@media (max-width:680px){
+ body.ds-internal-page main.license{padding:24px}
+}
+@media (max-width:460px){
+ body.ds-internal-page main.license{grid-template-columns:minmax(0,1fr);row-gap:8px;padding:16px}
+ .ds-internal-page .license .license-brand{margin-inline:auto;width:84px}
+ .ds-internal-page .license .page-header h2{padding:0;font-size:20px}
+ .ds-internal-page .license :is(.button,#refresh){padding-inline:12px}
+ .ds-internal-page main.license > section.payment-shell{margin-top:8px}
+}

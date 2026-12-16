@@ -6,8 +6,14 @@
  let filterRevision=0,pageKeyword=null,nativeSearchPath=null,refreshRestored=false,refreshed=false;
  const refreshKey=()=>{const id=globalThis.XAssistantWorkspace?.state?.().tabId;return Number.isInteger(id)?'xAssistantInteractionRefreshV1:'+id:null;};
  const rows='[data-testid="primaryColumn"] article[data-testid="tweet"], [data-testid="primaryColumn"] [data-testid="emptyState"]';
+ const visibleRows=()=>{
+  const native=document.querySelectorAll(rows);
+  if(native.length)return native;
+  const main=document.querySelector('main,[role="main"]');
+  return main?globalThis.DengshenXRead?.posts(main)||[]:[];
+ };
  const visible=node=>node.isConnected&&!node.closest('[hidden],[inert],[aria-hidden="true"]');
- const snapshotSearchList=()=>[...new Set([...(pendingListPaint?.previous||[]),...document.querySelectorAll(rows)])];
+ const snapshotSearchList=()=>[...new Set([...(pendingListPaint?.previous||[]),...visibleRows()])];
  const filterKeys=[prefs.KEY,prefs.VIEWS_KEY,prefs.LIKES_KEY,prefs.METRIC_KEY,prefs.COMMENTS_KEY];
  const readFilters=values=>prefs.normalize(values[prefs.KEY],values[prefs.VIEWS_KEY],values[prefs.LIKES_KEY],values[prefs.METRIC_KEY],values[prefs.COMMENTS_KEY]);
  chrome.storage.onChanged?.addListener((changes,area)=>{
@@ -82,7 +88,7 @@
   pageKeyword=keyword;nativeSearchPath=path;pendingListPaint={target:path,previous};filterRevision++;
   window.dispatchEvent(new CustomEvent('x-assistant-native-search',{detail:{keyword}}));
  }
- const account=()=>document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href');
+ const account=()=>globalThis.DengshenXRead?.profile()?.getAttribute('href');
  async function enter(module,signal){
   await globalThis.XAssistantWorkspace?.ready;globalThis.XAssistantWorkspace?.check(signal);
   const self=account();if(!/^\/[A-Za-z0-9_]{1,15}$/.test(self||''))throw Error('账号未加载完成');
@@ -124,7 +130,7 @@
     if(current()!==target)return false;
     if(!paint)return true;
     // The URL may commit before React replaces the prior list. Never act on its cards.
-    return paint.target===target&&!paint.previous.some(visible)&&[...document.querySelectorAll(rows)].some(visible);
+    return paint.target===target&&!paint.previous.some(visible)&&[...visibleRows()].some(visible);
    },{signal,timeout:15000});
    checkTarget();
    if(!ready||current()!==target){

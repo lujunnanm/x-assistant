@@ -60,5 +60,49 @@
   }
   return worker.status==='starting'&&Number.isFinite(worker.createdAt)?worker.createdAt:0;
  }
- globalThis.XAssistantServicePolicy={KEY,isFollowbackPage,isWorkingTime,isModuleWorking,nextBoundary,activeModules,classifyFailure,FOLLOWBACK_REVIEW_MS,INTERACTION_REVIEW_MS,WORKER_STALE_MS,workerStaleSince};
+ // Read-only display state for both the X toolbar and the diagnostics drawer.
+ // A normal interval is part of a healthy run. Only recovery gets a yellow key.
+ function moduleIndicator(module,service,run={},ai,now=Date.now()){
+  if(service?.enabled!==true||service.selected?.[module]!==true)return {visual:'idle',label:'已关闭'};
+  if(service.trial&&!['interaction','notifications'].includes(module))return {visual:'idle',label:'本次不测'};
+  const w=service.workers?.[module]||{};
+  const recovery=module==='notifications'?service.notificationsRecovery?.[service.account]:null;
+  const review=run.phase==='unknown'||!run.active&&['submitting','deleting'].includes(run.phase);
+  if(review||w.code==='SEND_UNKNOWN')return {visual:'fault',label:'待核对'};
+  if(w.contextReloadRequired||recovery?.circuitOpen||w.code==='RECOVERY_EXHAUSTED')
+   return {visual:'fault',label:'报错停止'};
+  if(module==='followback'&&w.followbackRestart||service.restartOnFailure!==false&&w.restartAt)
+   return {visual:'waiting',label:'等待重启',until:w.restartAt||w.retryAt};
+  if(w.status==='missing'&&w.recoveryProof&&w.recoverAt>now)
+   return {visual:'waiting',label:'等待恢复',until:w.recoverAt};
+  if(w.draftRecovery&&w.draftRecheckAt>now)
+   return {visual:'waiting',label:'等待复查',until:w.draftRecheckAt};
+  if(['blocked','missing','error'].includes(w.status))return {visual:'fault',label:'报错停止'};
+  const retryAt=Math.max(Number(w.retryAt)||0,Number(recovery?.notBefore)||0,Number(recovery?.rateLimitedUntil)||0,
+   module==='posting'?Number(service.postingRateLimits?.[service.account]?.until)||0:0);
+  if(w.status==='retrying'||retryAt>now)return {visual:'waiting',label:'等待重试',until:retryAt};
+  if(w.status!=='starting'&&(run.phase==='error'||!run.active&&(run.error||w.error)))
+   return {visual:'fault',label:'报错停止'};
+  if(run.active&&module!=='followback'&&ai?.error&&ai.retrying&&ai.runId===run.runId)
+   return {visual:'waiting',label:'等待重试',aiRetry:true};
+  const since=workerStaleSince(w,run);
+  if(since>0&&now-since>=WORKER_STALE_MS)return {visual:'fault',label:'无进展'};
+  if(!run.active&&w.status==='stopped')return {visual:'idle',label:'未运行'};
+  if(!run.active)return {visual:'working',label:'准备中'};
+  const waiting=['waiting','paused_waiting'].includes(run.phase);
+  const activity=run.activity;
+  const until=Math.max(waiting&&Number.isFinite(run.nextAt)?run.nextAt:0,
+   Number.isFinite(activity?.until)&&(!activity.runId||activity.runId===run.runId)?activity.until:0);
+  return {visual:'working',label:waiting||until>now?'等待下一次':'运行中',until};
+ }
+ // Only the background can offer this recovery after checking the old tab.
+ async function reopenWorker(request){
+  try{return await request({});}
+  catch(e){
+   if(e.code!=='REPLY_KEEP_TAB'&&e.code!=='INTERACTION_KEEP_TAB')throw e;
+   if(!globalThis.confirm(e.message))return null;
+   return request(e.code==='INTERACTION_KEEP_TAB'?{keepInteractionTab:true}:{keepReplyTab:true});
+  }
+ }
+ globalThis.XAssistantServicePolicy={reopenWorker,KEY,isFollowbackPage,isWorkingTime,isModuleWorking,nextBoundary,activeModules,classifyFailure,FOLLOWBACK_REVIEW_MS,INTERACTION_REVIEW_MS,WORKER_STALE_MS,workerStaleSince,moduleIndicator};
 })();

@@ -9,7 +9,7 @@
   const article=noun(button)==='文章';
   const message=state==='ready'?(article?'按后台默认语言，将文章标题与正文改写为推帖入库':'按后台默认语言，将问题与回答融合为推帖入库'):state==='saved'?`此${noun(button)}已加入文案库`:state==='busy'?`正在读取${article?'文章':'回答'}全文并按后台默认语言处理`:state;
   if(button.textContent!==text)button.textContent=text;
-  button.dataset.state=state;button.setAttribute('aria-label',message);button.title=message;
+  button.dataset.state=state;button.setAttribute('aria-label',message);button.title=message;globalThis.XAssistantRuntime.memberUI?.describe(button,message);
  };
  const buttonsFor=key=>[...document.querySelectorAll(BUTTON)].filter(button=>button.dataset.sourceKey===key);
  let latestRevision=-1,statusScheduled=false,statusRunning=false,closed=false;const statusPending=new Set();
@@ -35,25 +35,31 @@
  async function copy(event){
   event.preventDefault();event.stopPropagation();
   if(!event.isTrusted||this.disabled)return;
+  if(!await globalThis.XAssistantRuntime.memberUI?.allow(event,this,true))return;
   const article=this.closest(CARDS),row=rowFor(article),key=this.dataset.sourceKey;
-  if(!row||rowKey(row)!==key)return label(this,'!',`${noun(this)}已变化，请重试`);
+  if(!row||rowKey(row)!==key)return label(this,'↻',`${noun(this)}已变化，请重试`);
   this.disabled=true;label(this,'···','busy');
   try{
    const post=await globalThis.XAssistantZhihu.fullRow(article,row);
    const result=await globalThis.XAssistantRuntime.call({kind:'ZHIHU_REWRITE_ADD',post});
    if(Number.isSafeInteger(result.revision))latestRevision=Math.max(latestRevision,result.revision);
    for(const live of buttonsFor(key))libraryState(live,true);
-  }catch(error){const live=article?.querySelector(BUTTON)||this;if(live.dataset.sourceKey===key&&live.dataset.librarySaved!=='true')label(live,'!','入库失败：'+(error?.message||'未知错误'));}
-  finally{const live=article?.querySelector(BUTTON)||this;if(live.isConnected&&live.dataset.sourceKey===key&&live.dataset.librarySaved!=='true')live.disabled=false;}
+  }catch(error){const live=article?.querySelector(BUTTON)||this;if(live.dataset.sourceKey===key&&live.dataset.librarySaved!=='true')label(live,'↻','入库失败：'+(error?.message||'未知错误'));}
+  finally{const live=article?.querySelector(BUTTON)||this;if(live.isConnected&&live.dataset.sourceKey===key&&live.dataset.librarySaved!=='true')live.disabled=live.hasAttribute('data-ds-locked');}
  }
  function install(article){
   if(!article?.isConnected)return;
   const row=rowFor(article),group=actionGroup(article),old=article.querySelector(BUTTON);
   if(!row||!group){old?.remove();return;}
-  const key=rowKey(row);if(old?.dataset.sourceKey===key){return;}
+  const more=[...group.children].find(n=>n.matches('.ContentItem-action.MoreButton,[aria-label="更多"],.ContentItem-moreAction')||n.querySelector('.MoreButton,[aria-label="更多"]'));
+  const place=button=>{
+   if(more){if(button.nextElementSibling!==more)more.before(button);}
+   else if(button.parentElement!==group)group.append(button);
+  };
+  const key=rowKey(row);if(old?.dataset.sourceKey===key){place(old);return;}
   old?.remove();
   const button=document.createElement('button');button.type='button';button.dataset.sacredZhihuCopy='';button.dataset.postId=row.id;button.dataset.sourceType=row.sourceType==='article'?'article':'answer';button.dataset.sourceKey=key;button.className='x-assistant-copy-post sacred-zhihu-copy';
-  label(button,'+','ready');button.addEventListener('click',copy);group.append(button);checkStatus(key);
+  label(button,'+','ready');button.addEventListener('click',copy);place(button);checkStatus(key);
  }
  const pending=new Set();let scheduled=false;
  function enqueue(node){

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "灯神",
-  "version": "6.0.0",
-  "description": "自动化 X 运营插件",
+  "version": "8.2",
+  "description": "数据、搜索和文案库免费。PRO 解锁四项自动操作和「+」。30 天月卡 ¥99 或 US$14.99，24 小时体验卡 US$1，均为一次性；连续包月 US$12.99/月，自动续费。支持激活码。",
   "permissions": [
     "storage",
     "alarms",
@@ -15,7 +15,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "打开灯神",
+    "default_title": "灯神",
     "default_icon": {
       "16": "icons/dengshen-black-16.png",
       "32": "icons/dengshen-black-32.png",
@@ -27,8 +27,6 @@
   "host_permissions": [
     "https://x.com/*",
     "https://api.deepseek.com/*",
-    "https://api.github.com/*",
-    "https://raw.githubusercontent.com/*",
     "https://pbs.twimg.com/*",
     "https://video.twimg.com/*",
     "https://www.zhihu.com/*",
@@ -63,10 +61,13 @@
     "https://img1.126.net/*",
     "https://img2.126.net/*",
     "https://img3.126.net/*",
+    "https://inews.gtimg.com/*",
+    "https://news.qq.com/*",
     "https://hn.algolia.com/*",
     "https://www.qbitai.com/*",
     "https://openai.com/*",
     "https://techcrunch.com/*",
+    "https://ds801-waffo-live-43nur.lujunnanm.workers.dev/*",
     "https://dengshen-browser-license.lujunnanm.workers.dev/*",
     "https://wx1.sinaimg.cn/*",
     "https://wx2.sinaimg.cn/*",
@@ -88,7 +89,40 @@
   ],
   "content_scripts": [
     {
-      "matches": ["https://*.quora.com/*"],
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "x-recognition.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.quora.com/*",
+        "https://x.com/*",
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/*",
+        "https://www.toutiao.com/article/*",
+        "https://www.toutiao.com/w/*",
+        "https://www.toutiao.com/video/*",
+        "https://www.sohu.com/a/*",
+        "https://tv.sohu.com/v/*",
+        "https://tv.sohu.com/20*",
+        "https://www.163.com/dy/article/*",
+        "https://www.163.com/*/article/*",
+        "https://news.163.com/dy/article/*",
+        "https://news.163.com/article/*",
+        "https://news.163.com/*/*.html",
+        "https://weibo.com/*",
+        "https://www.weibo.com/*",
+        "https://www.toutiao.com/*",
+        "https://www.sohu.com/*",
+        "https://news.sohu.com/*",
+        "https://tv.sohu.com/*",
+        "https://www.163.com/*",
+        "https://news.163.com/*"
+      ],
       "exclude_matches": [
         "https://help.quora.com/*",
         "https://business.quora.com/*",
@@ -96,8 +130,33 @@
         "https://ads.quora.com/*",
         "https://developers.quora.com/*"
       ],
-      "js": ["runtime-client.js", "quora-source.js", "quora-dom.js", "quora-toggle.js"],
-      "css": ["timeline-copy.css"],
+      "js": [
+        "glass-material.js",
+        "glass-motion.js",
+        "glass-card.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.quora.com/*"
+      ],
+      "exclude_matches": [
+        "https://help.quora.com/*",
+        "https://business.quora.com/*",
+        "https://company.quora.com/*",
+        "https://ads.quora.com/*",
+        "https://developers.quora.com/*"
+      ],
+      "js": [
+        "runtime-client.js",
+        "quora-source.js",
+        "quora-dom.js",
+        "quora-toggle.js"
+      ],
+      "css": [
+        "timeline-copy.css"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -156,7 +215,13 @@
         "followback.js",
         "workspace.js",
         "timeline-search.js",
-        "console.js"
+        "console.js",
+        "glass-keys.js",
+        "glass.js",
+        "x-search-entry.js",
+        "analytics/core.js",
+        "analytics/collector.js",
+        "analytics/float.js"
       ],
       "css": [
         "timeline-copy.css",
@@ -164,9 +229,22 @@
         "wordmark.css",
         "overlay.css",
         "fault-indicator.css",
-        "pro/overlay-gate.css"
+        "pro/overlay-gate.css",
+        "glass-keys.css",
+        "x-search-entry.css",
+        "analytics/collector.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "analytics/hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
     },
     {
       "matches": [
@@ -221,6 +299,38 @@
         "sohu-source.js",
         "sohu-dom.js",
         "toutiao-copy.js"
+      ],
+      "css": [
+        "timeline-copy.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://news.qq.com/*",
+        "https://new.qq.com/rain/a/*",
+        "https://new.qq.com/omn/*"
+      ],
+      "js": [
+        "runtime-client.js",
+        "tencent-source.js",
+        "tencent-dom.js",
+        "toutiao-copy.js",
+        "tencent-list.js"
+      ],
+      "css": [
+        "timeline-copy.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.qq.com/*"
+      ],
+      "js": [
+        "runtime-client.js",
+        "tencent-source.js",
+        "tencent-list.js"
       ],
       "css": [
         "timeline-copy.css"
@@ -306,8 +416,27 @@
       "matches": [
         "https://x.com/*"
       ]
+    },
+    {
+      "resources": [
+        "glass-entry.html"
+      ],
+      "matches": [
+        "https://*.quora.com/*",
+        "https://x.com/*",
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/*",
+        "https://www.toutiao.com/*",
+        "https://www.sohu.com/*",
+        "https://tv.sohu.com/*",
+        "https://www.163.com/*",
+        "https://news.163.com/*",
+        "https://weibo.com/*",
+        "https://www.weibo.com/*",
+        "https://news.sohu.com/*"
+      ]
     }
   ],
-  "version_name": "6.6",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3ae8eQOZPqD8ai6HiP33iZvTlMh/gwc2vGWjmcZwP4mia84BUFwtGD2asC8C5gu/YEyp3H7evUsWxUQcJyP+2M18EopkpnAJWGxMFSOyeyJI53C8UPshJ84FtqQO61b5YazX5T16zoNum/SoXwQq3iEEObwcxefh0Dvii+DrniZkTcs1syXgFrQdam/SHUNasZT2TliAcD8G7XpKScdfFLdJvLnfX3yL0dx2FAhykEh2tMajk3cQ7fsF4R+O2rnQ/GnXjU9kUKAQYMbRFpQ6e/T+GntfxmGVYuPUeaANVcHUwDXToBM8KKro0o7eGhpay+3xriDFGsecfbkWHdEoOwIDAQAB"
+  "version_name": "8.2",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx5qHNQ3Or4pYA5CK83cJol98BmwtEFAAtSVl2SZ3wNU4BjEqFL6wxpNHfYX8LgeE+q15riNWm62V5ZEMptcUrTx4pKE8tnKbqy3+BLIterpAKFElGM8BWl6IdpSCw6zWeyYXAgKtVgnxXS+PHfC6sldCjWVOcR7JMHlGLnrT+aiSv1yRyzqILKKfAHlIn9Njs8K/9HTo2VGsVDnjCi8WjMxDGwJ47P2qOAYArxJFSFkoLsAd/8Z9b+6vl2JCUbIdMGlTwxOHOlbGOmc3q6Q9erYwZ2xns+ypsvaKiYTCuWnPKwRajEw1Du3/M7tXd0nseetbZ5cajOPRuZNpUYCjsQIDAQAB"
 }

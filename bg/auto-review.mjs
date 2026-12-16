@@ -17,7 +17,7 @@ const MODULES={posting:{kind:'post',name:'发帖'},notifications:{kind:'reply',n
 // Which run (if any) is waiting for review, and when its next readback is due.
 export function reviewPlan(run,service,module,now=Date.now()){
  const submittedAt=Date.parse(run?.submittedAt||'');
- if(module==='notifications'&&run?.rowId)return null; // A parent-bound write cannot be resolved by text-only history.
+ if(module==='notifications'&&(run?.rowId||run?.lastIssue?.targetId))return null; // A parent-bound write cannot be resolved by text-only history.
  if(!service?.enabled||!service.selected?.[module]||!run||run.active||!uncertain(run)||!Number.isFinite(submittedAt))return null;
  if(!run.account||run.account.toLowerCase()!==service.account?.toLowerCase()||typeof run.text!=='string')return null;
  if(module==='posting'&&typeof run.rowId!=='string')return null;
@@ -97,7 +97,7 @@ async function settleReplies(run,decision,found){
 }
 
 let running=false;
-export async function autoReview({readback=readbackOwn,now=Date.now}={}){
+export async function autoReview({readback=readbackOwn,now=Date.now,check}={}){
  if(running)return [];
  running=true;const done=[];
  try{
@@ -105,6 +105,7 @@ export async function autoReview({readback=readbackOwn,now=Date.now}={}){
    const [service,run]=await Promise.all([managed.get(),read(KEYS[module])]);
    const plan=reviewPlan(run,service,module,now());
    if(!plan?.due)continue;
+   check?.();
    let windowId; // Open the readback tab beside the module's own work page.
    try{if(Number.isInteger(service.workers?.[module]?.tabId))windowId=(await chrome.tabs.get(service.workers[module].tabId))?.windowId;}catch{}
    let result;
@@ -122,7 +123,7 @@ export async function autoReview({readback=readbackOwn,now=Date.now}={}){
     if(result.status!=='absent')await log(`${MODULES[module].name} · 自动核对暂未完成 · ${result.reason||'稍后重试'}`);
     return false;
    });
-   if(applied){done.push({module,outcome:decision.outcome});await serial(()=>managed.reconcile());}
+   if(applied){done.push({module,outcome:decision.outcome});await serial(()=>{check?.();return managed.reconcile();});}
   }
  }finally{running=false;}
  return done;

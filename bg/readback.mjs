@@ -5,7 +5,7 @@
 // Injected into the readback tab. Must be self-contained.
 export function sampleOwnCards(owner){
  if(location.origin!=='https://x.com')return {waiting:true};
- const self=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+ const read=globalThis.DengshenXRead,self=(read?read.profile():document.querySelector('a[data-testid="AppTabBar_Profile_Link"]'))?.getAttribute('href')?.toLowerCase();
  if(!self)return {waiting:true};
  if(self!==owner)return {stop:'当前登录账号与核对账号不一致'};
  const main=document.querySelector('[data-testid="primaryColumn"]');
@@ -14,6 +14,7 @@ export function sampleOwnCards(owner){
  const empty=!!main.querySelector('[data-testid="emptyState"]');
  const failed=[...main.querySelectorAll('[data-testid="error-detail"],[data-testid="retry"]')].some(n=>!n.closest('article'));
  if(failed)return {stop:'资料页显示加载错误'};
+ if([...main.querySelectorAll('article:not([data-testid="tweet"])')].some(a=>globalThis.DengshenXRead?.isPost(a)))return {waiting:true};
  if(!cards.length&&!empty)return {waiting:true};
  const rows=[];
  for(const card of cards){

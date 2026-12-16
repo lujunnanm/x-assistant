@@ -5,10 +5,10 @@
   const videoSources=record=>Array.isArray(record.videoUrls)&&record.videoUrls.length<=4&&Array.isArray(record.videoSources)&&record.videoSources.length<=4?record.videoSources.filter(v=>
     typeof v?.url==='string'&&v.url.length<=2048&&record.videoUrls.includes(v.url)&&Array.isArray(v.urls)&&v.urls.length>0&&v.urls.length<=16&&v.urls.every(url=>typeof url==='string'&&url.length<=2048&&
     /^https:\/\/video\.twimg\.com\/(?:amplify_video|ext_tw_video)\/\d+\/vid\/[A-Za-z0-9_./-]+\.mp4(?:\?tag=\d+)?$/.test(url))).map(v=>({url:v.url,urls:[...v.urls]})):[];
-  let turnCache=null;const indexEpoch=new Map();
+  let turnCache=null,ownReplyIndex=null;const indexEpoch=new Map();
   const indexRevision=owner=>indexEpoch.get(String(owner).toLowerCase())||0;
   const ingestThreadRecords=records=>{
-    turnCache=null;const changed=new Set();
+    turnCache=null;ownReplyIndex=null;const changed=new Set();
     for(const r of records){
       if(!/^\d+$/.test(r.id)||!/^\d+$/.test(r.root)||! /^[A-Za-z0-9_]{1,15}$/.test(r.author))continue;
       const text=typeof r.text==='string'&&r.text.trim()&&r.text.length<=16000?r.text:null;
@@ -51,8 +51,10 @@
   const threadIdentity=id=>{const r=threadRecords.get(id);return r?{id:r.id,root:r.root,author:r.author,parent:r.parent||null}:null;};
   // The background page may mount only the parent although X already returned
   // its children. Read these native records only for positive delivery evidence.
-  const receiptChildren=(root,parent,owner)=>{
-    if(!originalPost(root,owner)||threadRecords.get(parent)?.root!==root)return [];
+  const receiptChildren=(root,parent,owner,mentionAuthor=null)=>{
+    const source=threadRecords.get(parent);
+    if(!source||source.root!==root)return [];
+    if(mentionAuthor===null?!originalPost(root,owner):source.author!==mentionAuthor||'/'+source.author===owner)return [];
     const self=String(owner).replace(/^\//,'').toLowerCase(),out=[];
     for(const r of threadRecords.values()){
       if(r.root!==root||r.parent!==parent||r.author!==self||!r.text||
@@ -109,8 +111,16 @@
   const hasOwnReply=(id,owner)=>{
     const target=threadRecords.get(id),author=String(owner||'').replace(/^\//,'').toLowerCase();
     if(!target||!/^[a-z0-9_]{1,15}$/.test(author))return false;
-    for(const r of threadRecords.values())if(r.id!==id&&r.parent===id&&r.root===target.root&&r.author===author)return true;
-    return false;
+    // Build once per metadata revision instead of traversing all records for
+    // each card. This is positive duplicate evidence, not authority to send.
+    if(ownReplyIndex?.author!==author){
+      const parents=new Set();
+      for(const r of threadRecords.values()){
+        if(r.author===author&&r.id!==r.parent&&threadRecords.get(r.parent)?.root===r.root)parents.add(r.parent);
+      }
+      ownReplyIndex={author,parents};
+    }
+    return ownReplyIndex.parents.has(id);
   };
   function ownReplyTargets(root,owner){
     if(!originalPost(root,owner))return [];
@@ -146,13 +156,14 @@
   };
   const normalize = value => String(value || '').replace(/(?:(?:https?:\/\/)?pic\.x\.com\/[A-Za-z0-9]+\s*)+$/,'').replace(/\s+/g,' ').trim();
   const unavailableVideo=record=>!!(record?.videoUrls?.length||record?.gifUrls?.length||record?.missingGif);
-  function replyTextMatches(record,visible){
-    const actual=normalize(visible);
+  function replyTextMatches(record,visible,exact=false){
+    const actual=exact?visible:normalize(visible);
     if(!actual&&!record.imageUrls?.length&&!unavailableVideo(record))return false;
     const candidates=[record.text];
     if(record.replyTextPrefix)candidates.push(record.text.slice(record.replyTextPrefix.length));
     for(const candidate of candidates){
-      let expected=normalize(candidate);
+      let expected=exact?candidate:normalize(candidate);
+      if(typeof expected!=='string')continue;
       while(expected!==actual){
         // Only proven hidden recipients and own trailing attachment tokens
         // vary. Never strip arbitrary mentions/links or accept partial bodies.
@@ -186,7 +197,34 @@
       replyTextMatches(record,visible);
   }
   function replyContext(row,owner){
-    const live=detailReply(row),target=threadRecords.get(row.id);
+    return contextForDetail(row,detailReply(row));
+  }
+  // Repaint probe only. The result has no editor, button or authority to send.
+  function missingReplyControlsContext(row,owner){
+    if(typeof owner!=='string'||!/^\/[a-z0-9_]{1,15}$/i.test(owner)||account()!==owner.toLowerCase())return null;
+    return contextForDetail(row,readDetail(row,false,true));
+  }
+  // Sparse counter updates sometimes omit an ancestor body. Only attest to
+  // that gap; never fill it from a cached body or use this as a reply context.
+  function missingAncestorText(row,owner,expected){
+    if(!expected?.root?.id||expected.target?.id!==row.id||account()!==owner?.toLowerCase())return false;
+    const live=detailReply(row);
+    if(!live||live.text!==expected.target.text)return false;
+    let gap=false;
+    for(const prev of [expected.root,...expected.history,expected.target]){
+      const r=threadRecords.get(prev.id);
+      if(!r||r.root!==expected.root.id||r.author!==prev.author||(r.parent||null)!==prev.parentId||
+         JSON.stringify(r.imageUrls||[])!==JSON.stringify(prev.imageUrls||[])||
+         unavailableVideo(r)!==!!prev.videoUnavailable)return false;
+      if(prev.id===row.id){
+        if(!r.text||!replyTextMatches(r,live.text))return false;
+      }else if(!r.text&&prev.text&&!prev.imageUrls?.length&&!prev.videoUnavailable)gap=true;
+      else if((r.text||'')!==prev.text)return false;
+    }
+    return gap;
+  }
+  function contextForDetail(row,live){
+    const target=threadRecords.get(row.id);
     if(!live||!target||target.author!==row.author.toLowerCase()||
       !(target.text||target.imageUrls?.length||unavailableVideo(target))||!replyTextMatches(target,live.text))return null;
     const branch=[],seen=new Set();let record=target;
@@ -223,7 +261,8 @@
       [...article.querySelectorAll('[data-testid="videoPlayer"]')].some(node=>node.closest('article')===article&&!node.closest('[hidden],[inert],[aria-hidden="true"]'));
   }
   const replyVideoOnly=row=>replyHasVideo(row)&&!normalize(row?.text)&&!replyHasImages(row);
-  const account = () => document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+  const reader=globalThis.DengshenXRead;
+  const account = () => (reader?reader.profile():document.querySelector('[data-testid="AppTabBar_Profile_Link"]'))?.getAttribute('href')?.toLowerCase();
   const dialogs = () => [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].filter(d => !d.querySelector('[role="dialog"],[role="alertdialog"]'));
   // A quote card can precede the expanded post's footer. Never borrow a time
   // or body from that card, even when it happens to match the requested row.
@@ -258,6 +297,19 @@
     return result&&Number.isFinite(Date.parse(result.time.dateTime))?result:null;
   }
   const statusStamp=article=>stampFor(article);
+  // Read the new timeline layout only. An inferred timestamp is NOT a native
+  // time element: never pass it to composer, detail, or deletion checks.
+  function listIdentity(article){
+    const link=reader.permalink(article);
+    if(!link||!ownPart(article,link))return null;
+    const at=reader.createdAt(article);
+    if(!Number.isFinite(at)||!Number.isFinite(new Date(at).getTime()))return null;
+    const match=link.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/status\/(\d+)\/?$/);
+    if(!match)return null;
+    const group=reader.postGroup(article);
+    return {author:match[1],id:match[2],dateTime:new Date(at).toISOString(),
+      groupLabel:group?.getAttribute('aria-label')||null};
+  }
   function statusText(card){
     const bodies=[...card.querySelectorAll('[data-testid="tweetText"]')].filter(e=>ownPart(card,e));
     return bodies.length>1?null:(bodies[0]?.textContent||'');
@@ -322,9 +374,15 @@
     detailBinding={key,root:record.root};return record.root;
   }
   function post(article, owner = account(), detailRoot=ownDetailRoot(owner)) {
-    const stamp=statusStamp(article);if(!stamp)return null;
-    const {author,id,time}=stamp,text=statusText(article);if(text===null)return null;
+    const modern=reader&&article.matches('article:not([data-testid="tweet"])');
+    const stamp=modern?listIdentity(article):statusStamp(article);if(!stamp)return null;
+    const {author,id}=stamp,dateTime=modern?stamp.dateTime:stamp.time.dateTime;
+    const body=modern?reader.text(article):null;
+    if(body&&!ownPart(article,body))return null;
+    if(modern&&!body&&[...article.querySelectorAll('div[lang][dir],[data-testid="tweetText"]')].some(e=>ownPart(article,e)))return null;
+    const text=modern?(body?.textContent||''):statusText(article);if(text===null)return null;
     const replyLabels=[...article.querySelectorAll('div[dir]')].filter(e =>
+      (!modern||ownPart(article,e)&&!e.closest('div[lang]')&&!e.querySelector('div[lang]'))&&
       /^(回复\s|Replying to\s)/i.test(e.textContent) && e.textContent.length < 250 && !e.querySelector('[data-testid="tweetText"]'));
     const replyRecipients=[...new Set(replyLabels.flatMap(e=>[...e.querySelectorAll('a[href]')]
       .map(a=>a.getAttribute('href')?.toLowerCase()).filter(h=>/^\/[a-z0-9_]{1,15}$/.test(h||''))))];
@@ -343,14 +401,15 @@
     const ownThread=ownOriginalComment===true;
     const quoteHandles = [...article.querySelectorAll('[role="link"]:not(a)')].flatMap(q => [...(q.textContent||'').matchAll(/@([A-Za-z0-9_]{1,15})/g)].map(m=>m[1].toLowerCase()));
     const replyButton=article.querySelector('[data-testid="reply"]');
-    const countText=(replyButton?.getAttribute?.('aria-label')||replyButton?.textContent||'').trim();
-    const exactCount=countText.match(/^([0-9][0-9,]*)\s*(?:回复|repl(?:y|ies)|件の返信|$)/i);
+    const countText=(modern?stamp.groupLabel||'':replyButton?.getAttribute?.('aria-label')||replyButton?.textContent||'').trim();
+    const exactCount=modern?countText.match(/^([0-9]+(?:,[0-9]{3})*)\s*(?:条回复|條回覆|回复|repl(?:y|ies)|件の返信)(?=$|[、,，\s])/i):
+      countText.match(/^([0-9][0-9,]*)\s*(?:回复|repl(?:y|ies)|件の返信|$)/i);
     const replyCount=exactCount?Number(exactCount[1].replace(/,/g,'')):threadRecords.get(id)?.replyCount??null;
-    if(exactCount&&thread?.author===author.toLowerCase()&&thread.visibleCount!==replyCount){
+    if(!modern&&exactCount&&thread?.author===author.toLowerCase()&&thread.visibleCount!==replyCount){
       thread.visibleCount=replyCount;turnCache=null;
     }
     const clipped=[...article.querySelectorAll('[data-testid="tweet-text-show-more-link"]')].some(e=>ownPart(article,e));
-    const row={article, id, author, replyCount, text, clipped, time:time.dateTime, at:Date.parse(time.dateTime), addressed, directComment, ownThread, ownOriginalComment, replyRecipients, quoteHandles, isComment, rootPost, ...(thread?.author===author.toLowerCase()?sourceMedia(thread):{}),url:`https://x.com/${author}/status/${id}`};
+    const row={article, id, author, replyCount, text, clipped, time:dateTime, at:Date.parse(dateTime), ...(modern?{groupLabel:stamp.groupLabel}:{}), addressed, directComment, ownThread, ownOriginalComment, replyRecipients, quoteHandles, isComment, rootPost, ...(thread?.author===author.toLowerCase()?sourceMedia(thread):{}),url:`https://x.com/${author}/status/${id}`};
     const preview=normalize(text),original=thread&&threadRecords.get(thread.root);
     if(clipped&&preview&&preview.length<20&&thread?.author===author.toLowerCase()&&
       original&&original.id===original.root&&!original.parent&&(thread.id===original.id||inBranch(thread.id,original.id))&&
@@ -360,7 +419,7 @@
     }
     return row;
   }
-  const rows = (owner=account()) => {const root=ownDetailRoot(owner);return [...document.querySelectorAll('article[data-testid="tweet"]')].filter(a=>!a.closest('[role="dialog"]')).map(a=>post(a,owner,root)).filter(Boolean);};
+  const rows = (owner=account()) => {const root=ownDetailRoot(owner);return (reader?reader.posts():[...document.querySelectorAll('article[data-testid="tweet"]')]).filter(a=>!a.closest('[role="dialog"]')).map(a=>post(a,owner,root)).filter(Boolean);};
   function relocate(row, owner, requireAddressed=false) {
     const matches=rows(owner).filter(r=>r.article.isConnected && r.id===row.id && r.author.toLowerCase()===row.author.toLowerCase() && r.time===row.time && normalize(r.text)===normalize(row.text) && (!requireAddressed || r.addressed));
     return matches.length===1 ? matches[0] : null;
@@ -420,7 +479,55 @@
   }
   const articleSelector='article[data-testid="tweet"]', editorSelector='[contenteditable="true"]', inlineSelector='[data-testid="tweetButtonInline"]';
   const excluded='[hidden],[inert],[aria-hidden="true"],[role="dialog"],[role="alertdialog"]';
+  // Keep the list's textContent projection unchanged. Only a bound notification
+  // detail may restore a line break or a native single-emoji image missing from it.
+  const emojiPattern=(()=>{try{return new RegExp('^\\p{RGI_Emoji}$','v');}catch{return null;}})();
+  function nativeEmoji(img){
+    const src=img.getAttribute('src')||'',alt=img.getAttribute('alt')||'';
+    const match=src.match(/^https:\/\/abs\.twimg\.com\/emoji\/v2\/svg\/([a-f0-9-]+)\.svg$/);
+    if(!match||img.hasAttribute('srcset')||img.currentSrc&&img.currentSrc!==src||
+       alt.length>64||!emojiPattern?.test(alt))return null;
+    const points=[...alt].map(c=>c.codePointAt(0).toString(16)).join('-');
+    return match[1]===points||match[1]===points.replace(/-fe0f/g,'')?alt:null;
+  }
+  function detailBody(card,row){
+    const plain=statusText(card);
+    if(plain===null)return null;
+    const matches=detailTextMatches(row,plain);
+    if(globalThis.XAssistantWorkspace?.active?.()!=='notifications'||
+       !card.querySelector('[data-testid="tweetText"] img,[data-testid="tweetText"] br'))return matches?plain:null;
+    const body=[...card.querySelectorAll('[data-testid="tweetText"]')].find(n=>ownPart(card,n));
+    if(!body?.querySelector('img,br'))return matches?plain:null;
+    const record=threadRecords.get(row.id);
+    if(!record?.text||record.author!==row.author.toLowerCase())return null;
+    const hidden=node=>{
+      const style=node.ownerDocument.defaultView?.getComputedStyle(node);
+      return style&&(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse'||
+        style.opacity==='0'||style.contentVisibility==='hidden');
+    };
+    for(let n=body.parentElement;n;n=n.parentElement)if(hidden(n))return null;
+    let text='';
+    const append=node=>{
+      if(node.nodeType===3){text+=node.nodeValue;return true;}
+      if(node.nodeType!==1)return true;
+      if(!ownPart(card,node)||hidden(node))return false;
+      if(node.tagName==='BR'){text+='\n';return true;}
+      if(node.tagName==='IMG'){
+        const emoji=nativeEmoji(node);if(!emoji)return false;
+        text+=emoji;return true;
+      }
+      return [...node.childNodes].every(append);
+    };
+    // Initially require the original source projection. The engine then pins
+    // sourceText on a non-clipped row; that full body must match exactly too.
+    if(!append(body)||(!matches&&!(row.clipped===false&&row.text===text))||
+       !replyTextMatches(record,text,true))return null;
+    return text;
+  }
   function detailReply(row,diagnose=false) {
+    return readDetail(row,diagnose,false);
+  }
+  function readDetail(row,diagnose,missingOnly) {
     // Never infer reply ownership from a global tweetTextarea_0. Both the status
     // permalink and the immediately preceding tweet in the primary column must
     // identify the selected body/author/timestamp; the inline action must say Reply.
@@ -443,10 +550,10 @@
       if(diagnose)meta.linkMatches++;
       if(stamp.time.dateTime!==row.time)return false;
       if(diagnose)meta.timeMatches++;
-      const text=statusText(a);
+      const text=detailBody(a,row);
       // A native "Show more" source card is only a prefix preview. The status
       // route, id, author and timestamp above still have to bind exactly.
-      if(!detailTextMatches(row,text))return false;
+      if(text===null)return false;
       editedDetail=stamp.link.getAttribute('href').endsWith('/history');targetText=text;return true;
     });
     meta.cards=cards.length;meta.target=targets.length;
@@ -454,7 +561,9 @@
     const editors=[...main.querySelectorAll(editorSelector)].filter(e=>available(e)&&!e.closest('article'));
     const buttons=[...main.querySelectorAll(inlineSelector)].filter(e=>available(e)&&!e.closest('article'));
     meta.editors=editors.length;meta.buttons=buttons.length;
-    if(editors.length!==1||buttons.length!==1)return fail('controls');
+    if(missingOnly){
+      if(editors.length>1||buttons.length>1||editors.length===1&&buttons.length===1)return null;
+    }else if(editors.length!==1||buttons.length!==1)return fail('controls');
     const editor=editors[0],button=buttons[0],target=targets[0];
     const roots=[...main.querySelectorAll('[data-testid="inline_reply_offscreen"]')].filter(available);
     meta.inline=roots.length;
@@ -462,9 +571,19 @@
     const scope=roots[0],cell=scope.closest('[data-testid="cellInnerDiv"]');
     const parents=cell&&[...cell.querySelectorAll(articleSelector)].filter(available);
     if(!parents||parents.length!==1||parents[0]!==target||!(target.compareDocumentPosition(scope)&4))return fail('not_adjacent');
-    if(!scope.contains(editor)||!scope.contains(button)||scope.querySelector(articleSelector)||replyEditor(scope)!==editor)return fail('unbound');
-    const label=normalize(button.textContent)||normalize(button.getAttribute('aria-label'));
-    if(!/^(?:reply|回复|回覆|返信)(?:する)?$/i.test(label))return fail('not_reply');
+    if(scope.querySelector(articleSelector)||editor&&(!scope.contains(editor)||replyEditor(scope)!==editor)||
+       button&&!scope.contains(button))return fail('unbound');
+    if(button){
+      const label=normalize(button.textContent)||normalize(button.getAttribute('aria-label'));
+      if(!/^(?:reply|回复|回覆|返信)(?:する)?$/i.test(label))return fail('not_reply');
+    }
+    if(missingOnly){
+      if(document.querySelector('[data-testid="attachments"],[data-testid="pollCreator"]')||
+         [...document.querySelectorAll(editorSelector+','+inlineSelector)].some(e=>available(e)&&!e.closest('article')&&!scope.contains(e))||
+         [...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length)||
+         [...document.querySelectorAll(editorSelector)].some(e=>(globalThis.XAssistantCore?.editorText?.(e)??e.textContent??'').trim()))return null;
+      return {text:targetText};
+    }
     if(diagnose)return {...meta,reason:'ready'};
     return {dialog:scope,editor,button,article:target,editedDetail,text:targetText};
   }
@@ -501,5 +620,5 @@
     }catch{}finally{end();}})();
     return end;
   }
-  globalThis.XAssistantDOM = {receiptChildren,postingVideoSources,replyContext,replyHasImages,replyHasVideo,replyVideoOnly,statusStamp,statusText,nativeMention,blueVAuthor,ownFollowerComment,beginDetailRead,normalize,account,dialogs,replyEditor,standaloneReply,detailTextMatches,detailReply,post,rows,relocate,matches,ingestThreadRecords,ownsOriginal,originalPost,deletableOriginal,inThread,inBranch,descendantOf:inBranch,loadedBranchIds,branchTurns,threadIdentity,directChildOf,hasOwnReply,ownReplyTargets,directOnOwnOriginal,loadedDirectChildren,loadedThreadIds,replyIndex,indexRevision};
+  globalThis.XAssistantDOM = {receiptChildren,postingVideoSources,replyContext,missingReplyControlsContext,missingAncestorText,replyHasImages,replyHasVideo,replyVideoOnly,statusStamp,statusText,nativeMention,blueVAuthor,ownFollowerComment,beginDetailRead,normalize,account,dialogs,replyEditor,standaloneReply,detailTextMatches,detailReply,post,rows,relocate,matches,ingestThreadRecords,ownsOriginal,originalPost,deletableOriginal,inThread,inBranch,descendantOf:inBranch,loadedBranchIds,branchTurns,threadIdentity,directChildOf,hasOwnReply,ownReplyTargets,directOnOwnOriginal,loadedDirectChildren,loadedThreadIds,replyIndex,indexRevision};
 })();

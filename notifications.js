@@ -7,6 +7,7 @@
   // 6.5: 随机冷却，给网络和页面留时间，节奏更像真人。
   const jitter=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
   const KEY='xAssistantNotificationRepliesV1';
+  const RECHECK_MS=5*60*1000;
   let activeScan=null;
   const read=async()=>(await local().get(KEY))[KEY]||{};
 
@@ -52,7 +53,7 @@
       return matches.length===1&&matches[0].article.isConnected&&D.originalPost(options.rootId,owner)?matches[0]:null;
     };
     const timelineBusy=()=>[...(primary()?.querySelectorAll('[role="progressbar"]')||[])].some(n=>
-      !n.closest('[data-testid="inline_reply_offscreen"],form,article,[contenteditable="true"],[role="dialog"]'));
+      !n.closest('[data-testid="inline_reply_offscreen"],form,article,[contenteditable="true"],[role="dialog"],[inert],[hidden],[aria-hidden="true"]'));
     // Expand native spam folds like other reply branches; the label is never a reply target.
     const spamFold=/^(显示可能的垃圾信息|顯示可能的垃圾訊息|show probable spam)$/i;
     // 6.5: X 判定为垃圾/冒犯而折叠的回复直接忽略，不展开，也不阻止原帖记为完成。
@@ -177,13 +178,18 @@
     const hasBranch=row=>strict&&!Number.isInteger(row.replyCount)||row.replyCount>0||!!view?.[row.id]&&(view[row.id].pending||!Number.isInteger(row.replyCount)||row.replyCount!==view[row.id].observedBranchCount)||
       !Number.isInteger(row.replyCount)&&!!D.loadedBranchIds?.(row.id,options.rootId)?.length;
     const observe=row=>{
+      const reason=reasonFor(row);
+      const held=db.records[row.id];
+      if(reason==='retry_later'&&held?.status==='deferred'&&held.retryAt>Date.now())
+        stats.recheckAt=Math.min(stats.recheckAt??Infinity,held.retryAt);
       if(catchup&&Number.isFinite(row.at))times.set(row.id,row.at);
       seenHere.add(row.id);
       if(options.threadPath){if(D.directChildOf(row.id,viewId))directSeen.add(row.id);if(hasBranch(row))branchIds.add(row.id);}
       if(!observed.has(row.id)){
-        observed.add(row.id);stats.seen++;const reason=reasonFor(row);
+        observed.add(row.id);stats.seen++;
         if(reason)stats.excluded[reason]=(stats.excluded[reason]||0)+1;
       }
+      return reason;
     };
     // Terminal branch fingerprints contain IDs, ownership and child counts only.
     // A sparse repaint may omit old descendants: never delete them or send from this cache.
@@ -258,10 +264,11 @@
     // Carry the send deadline across originals and full document navigation,
     // without holding an exhausted thread open just to consume its cooldown.
     flow.nextReplyAt=Math.max(flow.nextReplyAt||0,db.nextReplyAt||0);
-    const waitReplyGap=async()=>{
-      while(Date.now()<flow.nextReplyAt){
+    const waitReplyGap=async(ahead=0)=>{
+      const resumeAt=flow.nextReplyAt-ahead;
+      while(Date.now()<resumeAt){
         guardPage();report('下一条 · '+((flow.nextReplyAt-Date.now())/1000).toFixed(1)+' 秒');
-        await T.sleep(Math.min(document.hidden?15000:200,flow.nextReplyAt-Date.now()),signal,deadline);
+        await T.sleep(Math.min(document.hidden?15000:200,resumeAt-Date.now()),signal,deadline);
       }
       guardPage();
     };
@@ -272,6 +279,32 @@
       const release=D.beginDetailRead({id:viewId,path:workPath,runId,signal});
       try{return await work();}finally{release();}
     };
+    // After the usual wait, allow two short paint windows on a visible page.
+    // A late card still goes through the normal scan and all eligibility checks.
+    let cardWaits=0;
+    const waitForCards=()=>readDetail(async()=>{
+      if(!cardWaits&&!atBottom())window.scrollBy(0,Math.max(400,innerHeight*.6));
+      while(cardWaits<3){
+        const extra=cardWaits++>0;
+        const timeout=Math.min(extra?jitter(2000,3000):jitter(4000,6000),
+          deadline-Date.now(),strict?flow.sliceStartedAt+90000-Date.now():Infinity);
+        if(timeout<=0){guardPage();break;}
+        const event=await waitPage(()=>{
+          guardPage();
+          if(extra){
+            if(document.hidden!==false||rootExpired()||empty()||rootRow()?.replyCount===0)return 'defer';
+            if(D.dialogs().length||document.querySelector('[data-testid="attachments"],[data-testid="pollCreator"]')||
+               [...document.querySelectorAll('[contenteditable="true"]')].some(e=>globalThis.XAssistantCore.editorText(e).trim())||
+               [...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length))
+              throw Object.assign(new T.TaskError('RESIDUAL_DRAFT','页面出现弹窗或草稿，停止等待并保留现场'),{preserveDrafts:true});
+          }
+          return scanRows().some(r=>r.id!==options.rootId)||(!extra&&expansion())?'ready':null;
+        },{signal,deadline,timeout});
+        if(event)return event==='ready';
+        if(document.hidden!==false)break;
+      }
+      return false;
+    });
     // A pixel is only a positioning hint. Resume requires the same native
     // comment identity in the verified view; never persist DOM nodes or "seen".
     const normalize=D.normalize||((text)=>String(text||'').trim());
@@ -464,7 +497,7 @@
         evidence={rootId:options.rootId,primaryArticles:[...(main?.querySelectorAll('article[data-testid="tweet"]')||[])].filter(a=>!a.closest?.('[role="dialog"]')).length,
           ...(anchor?{branchId:viewId}:{}),threadRows:new Set(thread.map(r=>r.id)).size,seenDirect:directSeen.size,metadataDirect:D.loadedDirectChildren(viewId),
           unboundReplyCards:trackUnbound(),expectedDirect:null,displayedReplies:rootCount};
-        // 6.5: 区分“数据未到（疑似网络）”和“数据已到、页面未显示”。后者是正常评论，交给提及页补回。
+        // A missing card and missing metadata do not identify a network failure.
         const self=owner.slice(1),loadedIds=D.loadedThreadIds?.(options.rootId)||[];
         evidence.unrenderedIds=loadedIds.filter(id=>!observed.has(id)&&!settled(id)&&D.threadIdentity?.(id)?.author!==self).slice(0,50);
         evidence.renderGap=evidence.threadRows===0;
@@ -474,7 +507,7 @@
       }
       const label=evidence?.dataState==='data_not_rendered'?'；数据已到、页面未显示，'+evidence.unrenderedIds.length+' 条转提及页补回':
         evidence?.dataState==='partially_rendered'?'；部分评论数据已到未显示，'+evidence.unrenderedIds.length+' 条转提及页补回':
-        evidence?.dataState==='no_data'?'；数据未到（疑似网络）':'';
+        evidence?.dataState==='no_data'?'；暂未读取到同串评论卡及直接子评论元数据':'';
       const message=target+'：'+detail+(evidence?'（主栏卡 '+evidence.primaryArticles+'，已核对同串评论卡 '+evidence.threadRows+'，已加载直接子评论元数据 '+evidence.metadataDirect+'，待绑定评论卡 '+evidence.unboundReplyCards+'）':'')+label+'；未记为完成';
       // Keep a real item error (especially an unknown send) visible.
       if(!coverage||!(stats.failed||stats.aiFailed))await patch({lastIssue:{code,message,targetId:target}});
@@ -507,7 +540,9 @@
         if(!(location.pathname.startsWith('/notifications')||location.pathname===workPath))await navigate('/notifications');
         await navigate('/notifications/mentions');
       }
-      await T.sleep(jitter(3000,6000),signal,deadline);guard();
+      const shallow=mentionsOnly&&options.shallow===true;
+      if(!shallow)await T.sleep(jitter(3000,6000),signal,deadline);
+      guard();
       if(options.threadPath){
         const resume=cursor?.pending&&cursor.anchor?cursor:null;
         const topDue=!!resume&&(options.recheckTop||Date.now()-lastTopCheckAt>=1800000);
@@ -536,10 +571,39 @@
         frontierId=scanRows().filter(visible).at(-1)?.id||frontierId;
         rootCount=Number.isInteger(root.replyCount)?root.replyCount:null;
       }else{
-        window.scrollTo({top:0,behavior:'instant'});await T.sleep(jitter(3000,6000),signal,deadline);
+        if(!shallow){
+          window.scrollTo({top:0,behavior:'instant'});
+          await T.sleep(jitter(3000,6000),signal,deadline);
+        }
         progress('等待提及时间线');
-        const ready=await waitPage(()=>{guardPage();return mentionsBound()&&(scanRows().length||empty());},{signal,deadline,timeout:16500});
-        if(!ready)return await pending('MENTIONS_NOT_READY','等待 16 秒仍未核对到提及列表或明确的空状态');
+        // Only accept a settled first screen on the selected native Mentions
+        // tab. Never infer an empty list merely because cards aren't mounted.
+        let atTop=false,ready=false;
+        const started=Date.now(),limit=started+21500;
+        let end=started+16500;
+        const readScreen=()=>{
+          guardPage();
+          if(!mentionsBound()){atTop=false;return false;}
+          if(!shallow)return scanRows().length||empty();
+          if(!atTop){window.scrollTo({top:0,behavior:'instant'});atTop=true;}
+          if(timelineBusy())return false;
+          return scanRows().map(r=>r.id).join(',')||(empty()?'empty':'');
+        };
+        for(let pass=0;pass<2;pass++){
+          while(Date.now()<end){
+            const paint=await waitPage(readScreen,{signal,deadline,timeout:end-Date.now()});
+            if(!paint)break;
+            if(!shallow){ready=true;break;}
+            // Use the managed wake timer even in a throttled background tab.
+            if(end-Date.now()<400)break;
+            await T.sleep(400,signal,deadline);
+            if(readScreen()===paint&&Date.now()<=end){ready=true;break;}
+          }
+          if(ready||pass||!shallow||!mentionsBound()||!timelineBusy()||Date.now()>=limit)break;
+          guardPage();end=limit;
+          progress('提及页仍在加载，等待首屏稳定');
+        }
+        if(!ready)return await pending('MENTIONS_NOT_READY','提及页尚未显示稳定的列表或明确的空状态');
       }
       if(options.indexMentions&&!options.threadPath){
         // Only sample the native mentions list. No claim, detail visit, AI or send.
@@ -580,7 +644,7 @@
       }
       // Traverse the whole list for direct comments first, then return to the
       // top for remaining addressed replies.
-      let directOnly=!options.mentionsOnly&&!options.threadPath,stable=0,last='',emptyReads=0,driftReads=0,cardWaits=0;
+      let directOnly=!options.mentionsOnly&&!options.threadPath,stable=0,last='',emptyReads=0,driftReads=0;
       // An own thread can have more than 100 screens. Capping every pass and
       // restarting at its top strands all later comments forever. Keep reading
       // while fresh work arrives; one empty read yields to the next original.
@@ -602,8 +666,11 @@
             if(hasBranch(r))branchIds.add(r.id);
           }
           let target=null;
+          // Only reuse eligibility inside this synchronous snapshot. The next
+          // iteration, navigation and pre-submit checks always read live state.
+          const reasons=new Map();
           for(const row of rows){
-            observe(row);const reason=reasonFor(row);
+            const reason=observe(row);reasons.set(row,reason);
             if(strict&&['empty','video_post'].includes(reason))(flow.turnExclusions??=new Set()).add(row.id);
             if(!reason&&(!directOnly||row.directComment)){target=row;break;}
           }
@@ -614,7 +681,7 @@
             let dirty=false;
             if(retries[target.id]?.discoveryOnly){delete retries[target.id];dirty=true;}
             for(const row of rows){
-              if(row.id===target.id||!visible(row)||retries[row.id]||reasonFor(row))continue;
+              if(row.id===target.id||!visible(row)||retries[row.id]||(reasons.has(row)?reasons.get(row):reasonFor(row)))continue;
               const pos=position(row);
               if(pos){retries[row.id]={...pos,nextAt:Date.now(),discoveryOnly:true};dirty=true;}
             }
@@ -666,11 +733,11 @@
               continue;
             }
             // Cooldown gates the next send, not leaving an exhausted thread.
-            if(!options.threadPath)await waitReplyGap();break;
+            break;
           }
           const photoTarget=D.replyHasImages?.(target)||target.imageUrls?.length||target.rootPost?.imageUrls?.length;
           const retryPosition=options.rootId&&position(target);
-          if(!photoTarget)await waitReplyGap();
+          if(!photoTarget)await waitReplyGap(globalThis.XAssistantReplyPreparation?.PREPARE_AHEAD_MS||0);
           if(rootExpired())return await finish('post_window_expired',true);
           stats.eligible++;currentTarget=target;progress('处理回复 '+target.id);
           report('阿妍正在读取原帖和对话 @'+target.author);
@@ -685,8 +752,10 @@
           try {
               const result=await globalThis.XAssistantReplyEngine.send({
                 row:target,account:owner,signal,deadline,requireAddressed:false,detailInline:true,patch,module:'notifications',runId,rootId:options.rootId,postQuota:!!quota,followerCandidate:identifiedFollower,
+                ...(mentionsOnly?{scope:'mention'}:{}),
                 onHold:async(reason,receipt,text)=>{
                   const unseen=reason==='pending_readback';
+                  if(unseen)db.nextReplyAt=flow.nextReplyAt=Math.max(flow.nextReplyAt,Date.now()+globalThis.XAssistantTime.ms('replyGap'));
                   await record(target,unseen?'unknown':'skipped_issue',{rootId:options.rootId,text,receipt:receipt||null,
                     reasonCode:unseen?'PENDING_TARGET_READBACK':reason==='rate_limit'?'RATE_LIMIT':'TEMPORARY_REJECTION',
                     reason:unseen?'已保存原文等待平台回读，不再发送':'平台明确拒绝；本次结束',attempts:(db.records[target.id]?.attempts||0)+1});
@@ -715,7 +784,10 @@
                 onConfirmed:receipt=>{
                   db.nextReplyAt=flow.nextReplyAt=Math.max(flow.nextReplyAt,Date.now()+globalThis.XAssistantTime.ms('replyGap'));
                   if(strict)(flow.sentTargets??=new Set()).add(target.id);
-                  return record(target,'confirmed',{receipt,reasonCode:null,reason:null,...(strict?{rootId:options.rootId,childCountBefore:Number.isSafeInteger(target.replyCount)?target.replyCount:null,childCountAfter:null}: {})});
+                  // Count a recovery only when X confirms this exact reply.
+                  const recovered=generated?.repaintRecovered===true;
+                  if(recovered)stats.repaintConfirmed=(stats.repaintConfirmed||0)+1;
+                  return record(target,'confirmed',{receipt,reasonCode:null,reason:null,...(recovered?{repaintConfirmed:true}:{}),...(strict?{rootId:options.rootId,childCountBefore:Number.isSafeInteger(target.replyCount)?target.replyCount:null,childCountAfter:null}: {})});
                 }
               });
               if(quota){
@@ -819,6 +891,38 @@
                 if(db.records[target.id]?.status==='in_flight')await record(target,'failed',{reasonCode:'INTERRUPTED_BEFORE_SEND',reason:'未提交，留待下轮'});
                 throw error;
               } else {
+                // Only the engine can prove the unsent claim was released. A
+                // generic TARGET_UPDATED can also mean lost thread ownership.
+                const snapshotLost=trip&&error.code==='TARGET_UPDATED'&&
+                  ['context_changed','context_unavailable','editor_unavailable'].includes(error.snapshotIssue);
+                const editorMissing=!trip&&error.code==='TARGET_SKIPPED_UNSENT'&&error.failureKind==='editor_unavailable'&&
+                  error.returnedToSource===true&&error.submitted===false&&error.confirmed===false;
+                if(editorMissing&&!error.claimReleased)throw error;
+                if((snapshotLost||editorMissing)&&error.claimReleased===true&&!error.stopTargetVisit&&
+                   !error.preserveDrafts&&!error.cause?.preserveDrafts&&!error.cause?.cause?.preserveDrafts&&
+                   !quarantined(target.id)&&!P.confirmed(db.records[target.id],processed[target.id])){
+                  const checkClean=()=>{
+                    guard();
+                    if(D.dialogs().length||document.querySelector('[role="alertdialog"],[data-testid="attachments"],[data-testid="pollCreator"]')||
+                       [...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length)||
+                       [...document.querySelectorAll('[contenteditable="true"]')].some(e=>globalThis.XAssistantCore.editorText(e).trim()))
+                      throw Object.assign(new T.TaskError('RESIDUAL_DRAFT','存在草稿或弹窗，保留现场'),{preserveDrafts:true});
+                  };
+                  checkClean();
+                  if(trip)await trip.returnToSource();
+                  guardPage();checkClean();
+                  if(mentionsOnly&&!mentionsBound())throw new T.TaskError('RETURN_UNVERIFIED','未能核实回到提及页，停止本轮');
+                  const reasonCode=editorMissing?'editor_unavailable':error.snapshotIssue;
+                  const reason=editorMissing?'回复控件未就绪，未发送':error.message;
+                  const retryAt=Date.now()+RECHECK_MS;
+                  attempted.add(target.id);
+                  if(retryPosition)retries[target.id]={...retryPosition,nextAt:retryAt};
+                  stats.deferred=(stats.deferred||0)+1;
+                  stats.recheckAt=Math.min(stats.recheckAt??Infinity,retryAt);
+                  await record(target,'deferred',{reasonCode,reason,retryAt});
+                  await patch({phase:'notification_scan',submittedAt:null,lastIssue:issue('TARGET_SKIPPED_UNSENT',reason+'；该条至少 5 分钟后重新核对',target)});
+                  currentTarget=null;report('本条待复查，继续下一条');continue;
+                }
                 if(error.code==='TARGET_SKIPPED_UNSENT'){
                   if(trip||!returnedUnsent(error))throw error;
                   if(retryPosition)retries[target.id]={...retryPosition,nextAt:Date.now()+300000};
@@ -848,9 +952,6 @@
           }
           currentTarget=null;
         }
-        const rows=P.priorityFirst(scanRows(),priority()), signature=rows.map(r=>r.id).join(',');
-        stable=signature===last?stable+1:0;last=signature;
-        const loading=timelineBusy();
         if(options.threadPath){
           if(topPass){topChecked=true;topPass=false;}
           if(resumeAfterDetour){
@@ -878,8 +979,7 @@
           if(edge&&snapshot(edge)&&edge.id!==frontierId){cursorAdvanced=true;frontierId=edge.id;}
           if(fresh.some(r=>!reasonFor(r)||unreadBranch(r))||probeCandidate())continue;
           fresh.forEach(observe);
-          // No useful work after one native load: never refresh, rewind or wait
-          // for repeated empty confirmations. Unknown coverage stays pending.
+          // A loading detail may need more time to paint. Never refresh or rewind.
           const unseen=[...directSeen].filter(id=>!observed.has(id)).length;
           const loaded=anchor?(D.loadedBranchIds?.(viewId,options.rootId)||[]):(D.loadedThreadIds?.(options.rootId)||[]);
           const unread=loaded.filter(id=>!observed.has(id)&&!settled(id)).length;
@@ -906,15 +1006,7 @@
             turns().groups.every(t=>t.complete&&(t.latestAuthor===owner.slice(1)||outside(t.latestId)||
               !quarantined(t.latestId)&&(duplicateSkipped(t.latestId)||P.confirmed(db.records[t.latestId],processed[t.latestId])||shared[t.latestId]?.status==='confirmed')));
           if(!seenHere.size&&!unbound&&Math.max(rootCount||0,options.expectedCommentCount||0)>0){
-            if(cardWaits<3){
-              cardWaits++;
-              const appeared=await readDetail(async()=>{
-                guardPage();
-                if(!atBottom())window.scrollBy(0,Math.max(400,innerHeight*.6));
-                return waitPage(()=>{guardPage();return scanRows().some(r=>r.id!==options.rootId)||expansion()?true:null;},{signal,deadline,timeout:jitter(4000,6000)});
-              });
-              if(appeared)continue;
-            }
+            if(cardWaits<3&&await waitForCards())continue;
             return await pending('THREAD_COMMENTS_PENDING','帖上有回复但评论卡仍未加载');
           }
           if(!proof&&(unseen||unread||D.loadedDirectChildren(viewId)>coveredDirect||unbound||[...branchIds].some(id=>!visitedBranches.has(id)))){
@@ -957,11 +1049,14 @@
           }
           return await finish('visible_exhausted',true,{rootId:options.rootId,seenDirect:directSeen.size,seenThread:observed.size,displayedReplies:rootCount});
         }
-        // 6.5: 浅查只看提及第一屏，不下拉；第一屏没有待回目标就结束本次。
+        const loading=timelineBusy();
+        // 浅查只看提及第一屏，不下拉；第一屏没有待回目标就结束本次。
         if(options.shallow&&!options.threadPath){
           if(loading||!mentionsBound()||!scanRows().length&&!empty())return await pending('MENTIONS_NOT_READY','提及第一屏未加载完成');
           return await finish('shallow_exhausted',true);
         }
+        const signature=P.priorityFirst(scanRows(),priority()).map(r=>r.id).join(',');
+        stable=signature===last?stable+1:0;last=signature;
         if(stable>=(loading?15:3)){
           if(directOnly&&!loading){
             directOnly=false;stable=0;last='';

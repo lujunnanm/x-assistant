@@ -104,7 +104,7 @@
         const badge=()=>document.querySelector('a[data-testid="AppTabBar_Notifications_Link"]')?.getAttribute('aria-label')||'';
         const initial=rev(),oldBadge=badge(),end=Math.max(Date.now(),result.nextWakeAt||Date.now()+60000);
         await saveDeadline(session,end,result.queuePending!==true,result.reason);
-        show('监测评论 ID 和数量 · 新数据到达立即检查');
+        show(result.reason==='profile_return_pending'?'已保存扫描进度 · 等待本人主页重新加载':'监测评论 ID 和数量 · 新数据到达立即检查');
         // Pending work can wake early; it is not the ten-minute empty rest.
         // 6.5: 你切到回帖工作页（页面真正可见）时立即唤醒，顺手深读待补的帖子。
         const wasHidden=document.hidden;

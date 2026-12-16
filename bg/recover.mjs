@@ -47,5 +47,5 @@ export async function recover({restarted=false}={}){
  const scan=await read(K.FOLLOWING_SCAN);
  if(scan)await write(K.FOLLOWING_SCAN,{...scan,active:false,message:'浏览器或扩展已重启，请重新读取'});
  await chrome.alarms.clear('x-assistant-loop');
- await log('灯神已恢复；总开关保持关闭');
+ await log('灯神已恢复；所有模块保持关闭');
 }

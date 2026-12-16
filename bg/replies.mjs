@@ -48,6 +48,9 @@ async function claim(msg,sender,documentId,{state,auth,account,db,records,old}){
  const book=(await read(K.NOTIFICATION_REPLIES))?.[account];
  const notification=book?.records?.[msg.postId];
  const rootId=msg.module==='notifications'&&msg.rootId;
+ const mention=msg.scope==='mention';
+ if(mention&&(msg.module!=='notifications'||rootId!==undefined||typeof msg.author!=='string'||!/^[a-z0-9_]{1,15}$/.test(msg.author)||
+    '/'+msg.author===account||!quota.id(msg.postId)))throw fail('提及回复目标无效');
  let followerExempt=false;
  if(rootId!==undefined&&rootId!==false){
   if(!quota.id(rootId)||rootId===msg.postId)throw fail('回帖原帖 ID 无效');
@@ -62,6 +65,7 @@ async function claim(msg,sender,documentId,{state,auth,account,db,records,old}){
  }
  const permit=await managed.authorize(sender.tab.id,msg.module,account);
  const entry={claimId:crypto.randomUUID(),module:msg.module,runId:msg.runId,owner:sender.tab.id,documentId,workerToken:permit.token,status:'in_flight',at:Date.now(),...(rootId?{rootId}:{}),...(followerExempt?{followerExempt:true}:{})};
+ if(mention)Object.assign(entry,{scope:'mention',author:msg.author});
  db[account]={...records,[msg.postId]:entry};await write(K.REPLY_CLAIMS,db);
  return {claimed:true,claimId:entry.claimId};
 }
@@ -92,8 +96,11 @@ async function settle(msg,sender,documentId,{state,account,db,records,old}){
  let deferred;
  if(msg.deferred&&msg.outcome==='unknown'&&msg.module==='notifications'&&old.status==='in_flight'){
   const run=await read(KEYS.notifications),q=msg.deferred,author=q.author;
-  if(run?.rowId!==msg.postId||run.text!==q.text||run.runId!==msg.runId||!/^\w{1,15}$/.test(author)||!/^\d{1,20}$/.test(q.root)||!Number.isFinite(Date.parse(run.submittedAt)))throw fail('待核对项归属不符');
-  deferred={author:author.toLowerCase(),root:q.root,text:run.text,since:Date.parse(run.submittedAt),nextAt:Date.now()+60000,checks:0};
+  const mention=q.scope==='mention';
+  const bound=mention?old.scope==='mention'&&old.author===author&&old.rootId===undefined&&q.root===undefined:
+    old.scope===undefined&&q.scope===undefined&&quota.id(q.root)&&(!old.rootId||q.root===old.rootId);
+  if(!bound||run?.rowId!==msg.postId||run.text!==q.text||run.runId!==msg.runId||typeof author!=='string'||!/^\w{1,15}$/.test(author)||!Number.isFinite(Date.parse(run.submittedAt)))throw fail('待核对项归属不符');
+  deferred={author:author.toLowerCase(),...(mention?{scope:'mention'}:{root:q.root}),text:run.text,since:Date.parse(run.submittedAt),nextAt:Date.now()+60000,checks:0};
  }
  records[msg.postId]={...old,...(deferred?{deferred}:{}),status:msg.outcome,at:Date.now(),...(msg.receipt?{receipt:msg.receipt}:{})};db[account]=records;
  await write(K.REPLY_CLAIMS,db);
@@ -140,12 +147,12 @@ export async function aiCheck(msg,sender){
  }
 }
 
-export async function aiReply(msg,sender){
+export async function aiReply(msg,sender,checkPayment){
  if(!isPage(sender))throw fail('无效 AI 请求来源');
  const notification=msg.kind==='AI_NOTIFICATION_REPLY',module=notification?'notifications':'interaction',key=KEYS[module];
  const auth={owner:sender.tab.id,runId:msg.runId,documentId:await workspace(msg,sender)};
  const s=await read(key);patchState(s,{},auth);await managed.authorize(sender.tab.id,module,s.account);
- const check=async()=>{await workspace(msg,sender);const latest=await read(key);patchState(latest,{},auth);await managed.authorize(sender.tab.id,module,latest.account);};
+ const check=async()=>{checkPayment?.();await workspace(msg,sender);const latest=await read(key);patchState(latest,{},auth);await managed.authorize(sender.tab.id,module,latest.account);};
  const report=entry=>serial(async()=>{
   await check();
   await aiStatus(module,{operation:msg.kind,runId:msg.runId,error:entry.reason,reasonCode:entry.reasonCode,attempt:entry.attempt,retrying:entry.retrying});

@@ -6,7 +6,7 @@
  const SERVICE_KEY=P.KEY||'xAssistantManagedServiceV1';
  const SEARCH_KEY='xAssistantFriendSearchV1';
  const drivers=()=>({posting:globalThis.XAssistantPostingDriver,interaction:globalThis.XAssistantInteractionDriver,notifications:globalThis.XAssistantNotificationDriver,followback:globalThis.XAssistantFollowbackDriver});
- const self=()=>document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase()||null;
+ const self=()=>globalThis.DengshenXRead?.profile()?.getAttribute('href')?.toLowerCase()||null;
  const error=(code,message)=>Object.assign(Error(message),{code});
  const uncertain=state=>['submitting','unknown','deleting'].includes(state?.phase);
  let tabId=null,assignment=null,service=null,current=null,closed=false,unavailable='',localStatus='idle',lastError=null,searchEnabled=true;
@@ -106,7 +106,7 @@
   const D=globalThis.XAssistantDOM,core=globalThis.XAssistantCore;
   check(signal);
   if(!['interaction','notifications'].includes(current.module))throw error('TARGET_MISMATCH','此工作页不处理回复');
-  const owner=self(),session=current,source=policy.normalize(location.href),here=()=>policy.normalize(location.href);
+  const owner=self(),session=current,sourceHref=location.href,source=policy.normalize(sourceHref),here=()=>policy.normalize(location.href);
   if(row?.homeTimeline)globalThis.XAssistantHomeTimeline?.check(row.homeTimeline);
   const homeTimeline=session.module==='interaction'&&source==='/home'?globalThis.XAssistantHomeTimeline?.capture():null;
   const safe=()=>{T.check(signal,deadline);check(signal);if(current!==session||self()!==owner)throw error('WORKER_REPLACED','工作页归属变化');};
@@ -132,7 +132,7 @@
    throw error('TARGET_MISMATCH','只读评论核对必须从本账号原帖或已验证的同串分支进入');
   const sourceScroll=(ownThread||nestedThread||originalVisit)&&Number.isFinite(globalThis.window?.scrollY)?window.scrollY:null;
   clean();
-  const wait=probe=>T.waitForPage(()=>{safe();return probe();},{signal,deadline,timeout:15000});
+  const wait=(probe,timeout=15000)=>T.waitForPage(()=>{safe();return probe();},{signal,deadline,timeout});
   const detail=()=>{
    if(!readOnly)return D.detailReply(row);
    if(here()!==target||D.dialogs().length)return null;
@@ -172,9 +172,26 @@
   };
   const recoverSearch=session.module==='interaction'&&new URL(location.href).pathname==='/search';
   const recoverThread=session.module==='notifications'&&targetInThread();
+  // Only an addressed card on the selected Mentions tab can prove this route.
+  // Re-check both continuity of the native parent chain and the source on Back.
+  const hiddenSource='[hidden],[inert],[aria-hidden="true"],[role="dialog"]';
+  const mentionSource=card=>{
+   const main=document.querySelector('[data-testid="primaryColumn"]');
+   const tab=main?.querySelector('a[role="tab"][aria-selected="true"]');
+   return tab?.getAttribute('href')==='/notifications/mentions'&&!tab.closest?.(hiddenSource)&&
+    card?.article?.isConnected&&main.contains(card.article)&&!card.article.closest(hiddenSource);
+  };
+  const mentionIdentity=session.module==='notifications'&&source==='/notifications/mentions'&&requireAddressed&&
+   !readOnly&&!threadRootId&&mentionSource(live)&&D.threadIdentity?.(row.id);
+  const sameMention=()=>{
+   const n=D.threadIdentity?.(row.id);
+   return !!n&&n.id===row.id&&n.author===row.author.toLowerCase()&&/^\d+$/.test(n.root)&&
+    n.root===mentionIdentity.root&&n.parent===mentionIdentity.parent;
+  };
+  const recoverMention=!!mentionIdentity&&sameMention();
   const sourceRows=recoverThread?D.rows(owner).filter(r=>r.id===sourceRoot[2]&&r.author.toLowerCase()===sourceRoot[1].toLowerCase()):[];
   const sourceDetailRow=sourceRows.length===1&&D.detailReply(sourceRows[0])?sourceRows[0]:null;
-  const canRecover=(recoverSearch||recoverThread)&&fromKey&&
+  const canRecover=(recoverSearch||recoverThread||recoverMention)&&fromKey&&
    typeof nav.addEventListener==='function'&&typeof document.addEventListener==='function';
   let firstTargetKey=null,navigationChanged=false,userTouched=false,returning=false,skippedUnsent=false;
   const onEntry=event=>{
@@ -191,10 +208,27 @@
     document.querySelector('[data-testid="inline_reply_offscreen"] [data-testid="attachments"],[data-testid="inline_reply_offscreen"] [data-testid="pollCreator"]');
    if(userTouched||navigationChanged||hasMedia)throw Object.assign(error('RETURN_UNVERIFIED','工作页出现手动操作、导航或媒体草稿；保留现场'),{preserveDrafts:true});
    if(recoverThread&&!targetInThread())throw error('TARGET_UPDATED','原生评论或来源分支的原帖归属已变化，保留现场');
+   if(recoverMention&&(!sameMention()||document.querySelector('[role="alertdialog"]')))
+    throw Object.assign(error('RETURN_UNVERIFIED','提及归属变化或出现弹窗，保留现场'),{preserveDrafts:true});
+  };
+  const checkedMention=recoverMention&&canRecover;
+  const verifyMentionVisit=()=>{
+   untouched();
+   if(location.href!==u.href||!firstTargetKey||nav.currentEntry?.key!==firstTargetKey||!immediateSource(nav.currentEntry))
+    throw Object.assign(error('RETURN_UNVERIFIED','提及详情导航记录已变化，保留现场'),{preserveDrafts:true});
+  };
+  const emptyControls=d=>d?.target===1&&d.reason==='controls'&&d.editors===0&&d.buttons===0&&d.dialogs===0;
+  const loadingDetail=()=>{
+   const main=document.querySelector('[data-testid="primaryColumn"]');
+   return main?.getAttribute?.('aria-busy')==='true'||
+    [...main?.querySelectorAll('[role="progressbar"],[aria-busy="true"]')||[]].some(n=>
+     !n.closest(hiddenSource+',[role="alertdialog"],article,form,[contenteditable="true"],[data-testid="inline_reply_offscreen"]'));
   };
   try{
    progress('从已核对时间链接打开目标帖 '+row.id);
-   safe();clean();expectNavigation(target);link.click();
+   safe();clean();expectNavigation(target);
+   const detailLimit=Date.now()+20000;
+   link.click();
    let rendered,endTargetRead=null;
    try{
     rendered=await wait(()=>{
@@ -204,22 +238,44 @@
      return detail();
     });
    }finally{endTargetRead?.();}
-   const diagnosis=rendered?null:D.detailReply(row,true)||{reason:readOnly?'readonly_target':'target'};
+   let diagnosis=rendered?null:D.detailReply(row,true)||{reason:readOnly?'readonly_target':'target'};
+   // One passive grace only for an exact, still-loading mention. Never click
+   // again, renew the navigation permit or extend the original task deadline.
+   if(checkedMention&&!rendered&&emptyControls(diagnosis)&&loadingDetail()){
+    verifyMentionVisit();
+    const grace=Math.min(5000,detailLimit-Date.now());
+    if(grace>0){
+     const changed=await wait(()=>{
+      verifyMentionVisit();
+      const d=D.detailReply(row,true);
+      return emptyControls(d)?null:d;
+     },grace);
+     verifyMentionVisit();
+     if(changed?.reason==='ready'&&Date.now()<=detailLimit)rendered=detail();
+     diagnosis=rendered?null:changed||D.detailReply(row,true);
+    }
+   }
+   if(checkedMention&&rendered)verifyMentionVisit();
    // No sendOnce()/editor operation has run at this point: prepareTarget has
    // not returned. A missing editor by itself never authorizes navigation: the
    // notification source/target proof and untouched native history are required.
    const targetMismatch=diagnosis?.reason==='target'&&diagnosis.cards>0&&diagnosis.target===0;
    const editorMissing=diagnosis?.target===1&&['controls','reply_wrapper','not_adjacent','unbound','not_reply'].includes(diagnosis.reason);
    const failureKind=readOnly||targetMismatch?'target_identity':editorMissing?'editor_unavailable':'detail_unavailable';
+   const missingMentionEditor=recoverMention&&emptyControls(diagnosis);
    const recover=!rendered&&canRecover&&firstTargetKey&&nav.currentEntry?.key===firstTargetKey&&
-    (targetMismatch||recoverThread&&(editorMissing||readOnly&&diagnosis?.reason==='readonly_target'));
+    (recoverMention?missingMentionEditor:targetMismatch||recoverThread&&(editorMissing||readOnly&&diagnosis?.reason==='readonly_target'));
    if(!rendered&&!recover)throw error(readOnly||targetMismatch?'TARGET_NOT_READY':'INLINE_EDITOR_NOT_READY',
     (readOnly||targetMismatch?'真实链接点击后未核对到作者、时间和正文相符的目标卡片':'目标详情回复编辑器未核对通过')+'：'+JSON.stringify(diagnosis));
    const toKey=nav?.currentEntry?.key;
    const cards=recover?[...document.querySelectorAll('[data-testid="primaryColumn"] article[data-testid="tweet"]')]:[];
    let returned=false;
+   const sourceMismatch=()=>location.href!==sourceHref?'原来源页地址未恢复':
+    !fromKey||nav.currentEntry?.key!==fromKey||nav.currentEntry?.url!==sourceHref?'原来源页历史项未核实':'';
+   const notRestored=()=>Object.assign(error('NAVIGATION',sourceMismatch()||'原来源页内容未恢复'),{stopTargetVisit:true});
    const returnToSource=async()=>{
     if(returned)return;
+    if(returning)throw notRestored();
     if(recover)untouched();else{safe();clean();}
     if(here()!==target)throw error('PAGE_CHANGED','目标详情已切换，不自动返回');
     // A real Back is safe only if this very click produced the immediate history entry.
@@ -227,14 +283,43 @@
     if(!proven)throw error('RETURN_UNVERIFIED','无法证明上一页正是本次来源页，未执行返回');
     progress('返回已核对来源页 '+row.id);
     expectNavigation(source);returning=true;history.back();
-    let endRead=null;
-    const sourceReady=()=>{
+    let endRead=null,profileAnchor=null;
+    // Back to an owned profile can remount a different window of its virtual
+    // list. This proves LIST readiness only; locate() must still verify each
+    // subsequent post from scratch. Never apply it to a thread or a mention.
+    const remountedProfile=()=>{
+     if(!originalVisit||sourceMismatch())return false;
+     const before=profileAnchor;profileAnchor=null;
+     const columns=[...document.querySelectorAll('[data-testid="primaryColumn"]')].filter(e=>e.isConnected&&!e.closest(hiddenSource));
+     if(columns.length!==1)return false;
+     const main=columns[0],header=main.querySelector('[data-testid="UserProfileHeader_Items"]');
+     const tabs=[...main.querySelectorAll('a[role="tab"][aria-selected="true"]')].filter(a=>!a.closest(hiddenSource));
+     if(!header||header.closest(hiddenSource)||tabs.length!==1||tabs[0].getAttribute('href')?.toLowerCase()!==owner||
+        main.getAttribute('aria-busy')==='true'||main.querySelector('[data-testid="inline_reply_offscreen"]'))return false;
+     const rows=D.rows(owner).filter(r=>r.article.isConnected&&main.contains(r.article)&&!r.article.closest(hiddenSource));
+     // A conflicting copy of the original is not a virtualization gap.
+     if(rows.some(r=>r.id===row.id))return false;
+     const anchor=rows.find(r=>{
+      if(r.author.toLowerCase()!==owner.slice(1)||!D.originalPost(r.id,owner))return false;
+      const box=r.article.getBoundingClientRect();
+      return box.height>0&&box.bottom>0&&box.top<globalThis.innerHeight;
+     });
+     if(!anchor)return false;
+     profileAnchor=before?.id===anchor.id&&before.main===main?before:{id:anchor.id,main,at:Date.now()};
+     return Date.now()-profileAnchor.at>=300;
+    };
+    const sourceReady=(observeOnly=false)=>{
      if(here()!==source||fromKey&&nav.currentEntry?.key!==fromKey)return false;
-     if(originalVisit&&!document.querySelector('[data-testid="primaryColumn"] [data-testid="UserProfileHeader_Items"]'))return false;
+     if(originalVisit){
+      clean();
+      if(userTouched||document.querySelector('[role="alertdialog"]'))
+       throw Object.assign(error('RETURN_UNVERIFIED','返回主页时出现手动操作或弹窗，保留现场'),{preserveDrafts:true});
+      if(sourceMismatch()||!D.originalPost(row.id,owner)||!document.querySelector('[data-testid="primaryColumn"] [data-testid="UserProfileHeader_Items"]'))return false;
+     }
      if(nestedThread&&!sourceInThread())throw error('TARGET_UPDATED','返回分支的原帖归属或作者已变化');
      // Back may commit its URL before a hidden React timeline repaints. Let
      // the existing read-only clock render the exact owned source again.
-     if((ownThread||nestedThread)&&!endRead)endRead=D.beginDetailRead?.({id:sourceRoot[2],path:source,runId:session.runId,signal});
+     if(!observeOnly&&(ownThread||nestedThread)&&!endRead)endRead=D.beginDetailRead?.({id:sourceRoot[2],path:source,runId:session.runId,signal});
      if(homeTimeline){
       let restored;try{restored=globalThis.XAssistantHomeTimeline.capture();}catch(e){if(e.code==='TIMELINE_NOT_READY')return false;throw e;}
       if(!restored)return false;
@@ -242,6 +327,11 @@
      }
      // History commits before React repaints. A still-mounted reply surface
      // bound to this exact target proves the old detail is still on screen.
+     if(recover&&recoverMention){
+      untouched();
+      return !sourceMismatch()&&cards.length>0&&!cards.some(a=>a.isConnected&&!a.closest(hiddenSource))&&
+       mentionSource(D.relocate(row,owner,true));
+     }
      if(recover&&recoverSearch){
       untouched();
       // A restored URL and stale detail cards are not evidence of a list repaint.
@@ -270,18 +360,22 @@
      // Restore our pre-visit position before certifying return; otherwise each
      // child reply restarts traversal and consumes the scan budget again.
      if(sourceScroll!==null&&Math.abs(window.scrollY-sourceScroll)>1){
-      window.scrollTo({top:sourceScroll,behavior:'instant'});
+      if(!observeOnly)window.scrollTo({top:sourceScroll,behavior:'instant'});
       if(Math.abs(window.scrollY-sourceScroll)>1){
        // A restored branch may genuinely shrink. Accept its exact visible source
        // card only at the legal scroll limit, never just a URL or another thread card.
        const viewport=globalThis.innerHeight,maxScroll=Math.max(0,(document.scrollingElement||document.documentElement)?.scrollHeight-viewport);
        const anchor=D.relocate(row,owner,requireAddressed)?.article,box=anchor?.getBoundingClientRect?.();
-       return Number.isFinite(maxScroll)&&viewport>0&&sourceScroll>maxScroll&&Math.abs(window.scrollY-maxScroll)<=1&&
+       const exactEnd=Number.isFinite(maxScroll)&&viewport>0&&sourceScroll>maxScroll&&Math.abs(window.scrollY-maxScroll)<=1&&
         !!anchor?.isConnected&&!!document.querySelector('[data-testid="primaryColumn"]')?.contains(anchor)&&
         !anchor.closest?.('[hidden],[inert],[aria-hidden="true"],[role="dialog"]')&&box?.height>0&&box.bottom>0&&box.top<viewport;
+       return exactEnd||remountedProfile();
       }
      }
-     if(originalVisit)return D.originalPost?.(row.id,owner)&&!!D.relocate(row,owner,false);
+     if(originalVisit){
+      const card=D.relocate(row,owner,false)?.article;
+      return !!(card?.isConnected&&document.querySelector('[data-testid="primaryColumn"]')?.contains(card)&&!card.closest(hiddenSource))||remountedProfile();
+     }
      const restoredRow=D.relocate(row,owner,requireAddressed),primary=recover&&recoverThread?document.querySelector('[data-testid="primaryColumn"]'):null;
      if(restoredRow&&(!recover||!recoverThread||restoredRow.article?.isConnected&&primary?.contains(restoredRow.article)&&
       !restoredRow.article.closest('[hidden],[inert],[aria-hidden="true"],[role="dialog"]')))return true;
@@ -295,12 +389,41 @@
       ownThread&&D.inThread?.(r.id,root[2])||nestedThread&&D.descendantOf?.(r.id,root[2],threadRootId));
      return !!(rows.length&&document.querySelector('[data-testid="primaryColumn"] [role="tablist"]'));
     };
+    const returnLimit=Date.now()+20000;
     let restored;
-    try{restored=await wait(sourceReady);}finally{endRead?.();}
+    if(originalVisit)for(const k of inputs)document.addEventListener(k,onTouch,true);
+    try{
+     restored=await wait(sourceReady);
+     // Only the exact original entry may get one passive repaint grace period.
+     // No second Back, scroll, new read clock or change to the task deadline.
+     if(!restored&&session.module==='notifications'&&!sourceMismatch()){
+      safe();clean();
+      const grace=Math.min(5000,returnLimit-Date.now());
+      if(grace>0){
+       const observe=()=>{
+        safe();
+        if(sourceMismatch())throw notRestored();
+        clean();return sourceReady(true);
+       };
+       // A hidden profile may have no more DOM mutations after the first
+       // paint. Use the existing managed clock for the second stability read.
+       restored=originalVisit&&document.hidden?
+        await T.waitFor(observe,{signal,deadline,timeout:grace,interval:400}):await wait(observe,grace);
+      }
+     }
+    }finally{
+     endRead?.();
+     if(originalVisit)for(const k of inputs)document.removeEventListener(k,onTouch,true);
+    }
     if(!restored){
-     // Back already committed. Do not let a caller retry it as if still on
-     // the target: that masks a recoverable repaint timeout as PAGE_CHANGED.
-     throw Object.assign(error('NAVIGATION','原来源页地址或实际内容未恢复'),{stopTargetVisit:true});
+     const failure=notRestored();
+     // This is NOT proof of a restored list or permission to act on a card.
+     // Only a settled read-only visit may yield to a new profile scan.
+     if(originalVisit&&!recover&&!sourceMismatch()&&!userTouched&&!document.querySelector('[role="alertdialog"]')){
+      safe();clean();
+      failure.profilePaintPending=true;
+     }
+     throw failure;
     }
     returned=true;
    };
@@ -411,10 +534,9 @@
    throw failure;
   }
   if(!account){
-   if(session.module!=='notifications')throw error('LOGIN_REQUIRED','请先在工作页登录 X');
    const login=document.querySelector('[data-testid="loginButton"]');
    if(login&&!login.closest?.('article,[role="dialog"]'))throw error('LOGIN_REQUIRED','请先在工作页登录 X');
-   throw error('PAGE_NOT_READY','X 页面尚未加载登录账号，保留页面等待恢复');
+   throw error(session.module==='notifications'?'PAGE_NOT_READY':'ACCOUNT_NOT_READY','暂未识别到当前 X 账号，保留工作页等待恢复');
   }
   session.accountReady=true;check(signal);
   const mediaDraft=session.module==='followback'&&(document.querySelector('[data-testid="attachments"],[data-testid="pollCreator"]')||[...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length));
@@ -422,7 +544,7 @@
   const run=await T.bounded(()=>api.runtime(session.module,'get'),{signal});check(signal);
   if(uncertain(run))throw Object.assign(error('SEND_UNKNOWN',session.module==='followback'?'上次回关结果未知，请核对关注状态，不会自动重试':'上次发送结果未知，请先核对平台记录'),{submitted:true});
   if(run.active)throw error('WORKER_BUSY','模块仍有任务收尾，暂不重复启动');
-  if(session.module!=='followback')await T.bounded(()=>api.call({kind:'AI_CHECK',module:session.module}),{signal,deadline:Date.now()+45000});
+  if(['interaction','notifications'].includes(session.module))await T.bounded(()=>api.call({kind:'AI_CHECK',module:session.module}),{signal,deadline:Date.now()+45000});
   check(signal);
   if(session.module==='interaction'){
    globalThis.XAssistantEntry.setInteractionMode(session.assignment.sourceMode);

@@ -5,6 +5,35 @@
 #device-gate h1{margin:0 0 8px;font-size:18px;text-align:center}
 #device-gate>.hint{text-align:center}
 #device-status{margin:8px 0 14px;color:var(--ice-strong);font-size:14px;font-weight:650;text-align:center}
-#device-payment-status{color:var(--amber-soft)}
 #device-form button{margin-top:10px}
 #device-open{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+
+/* A lightweight status strip, not a modal. Avoid widening the embedded card. */
+#tier-bar{
+ display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+ padding:11px 14px;margin-block:0 12px;border:1px solid #ffde981f;
+ border-radius:15px;background:linear-gradient(105deg,#ffe4a816,#ffebb805);
+ font-size:13px;line-height:1.5;color:var(--muted-ink)
+}
+#tier-bar strong{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;color:#ffdf9c;font-weight:650}
+#tier-bar #tier-refresh,#tier-bar #tier-open{
+ display:inline-flex;align-items:center;justify-content:center;min-height:34px;
+ font-size:13px;line-height:1.4;white-space:nowrap;flex:none;padding:6px 12px;border-radius:10px
+}
+#tier-bar #tier-open{background:var(--choice);color:#131c28;text-shadow:none;font-weight:650;text-decoration:none}
+#tier-open:hover{filter:brightness(1.1)}
+#tier-bar :focus-visible{outline:2px solid white;outline-offset:2px}
+html body fieldset[data-member-only]{min-inline-size:0;margin:0;padding:0;border:0}
+/* Membership affects only the paid controls, never the stop button or free navigation. */
+fieldset[data-member-only]:disabled,
+section:has(> fieldset[data-member-only]:disabled) > .section-heading,
+#module-cards .module-name:disabled {
+ filter:grayscale(1);
+ opacity:.6;
+ cursor:not-allowed;
+}
+#module-cards .module-name:disabled::after{display:none}
+@media(max-width:360px){
+ #tier-bar{justify-content:flex-end}
+ #tier-bar strong{flex-basis:100%}
+}

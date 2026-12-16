@@ -7,6 +7,8 @@ import {validateToutiaoSource,validToutiaoKey,toutiaoRowId,toutiaoRowKey,appendT
 import {fetchToutiaoMedia} from '../toutiao-media.mjs';
 import {sohuPage,validateSohuSource,validSohuKey,sohuRowId,sohuRowKey,appendSohuRewrite,fetchSohuMedia} from '../sohu-copy.mjs';
 import {neteasePage,validateNeteaseSource,validNeteaseKey,neteaseRowId,neteaseRowKey,appendNeteaseRewrite,fetchNeteaseMedia} from '../netease-copy.mjs';
+import {tencentPage,validateTencentSource,validTencentKey,tencentRowId,tencentRowKey,appendTencentRewrite,fetchTencentMedia} from '../tencent-copy.mjs';
+import {readTencentArticle} from './tencent-list.mjs';
 import {validateWeiboSource,weiboSenderAllows,weiboRowId,weiboRowKey,appendWeiboRewrite,fetchWeiboMedia} from '../weibo-copy.mjs';
 import {validateQuoraSource,quoraSenderAllows,quoraRowId,quoraRowKey,appendQuoraRewrite,fetchQuoraMedia} from '../quora-copy.mjs';
 import {generateTimelineRewrite,generateZhihuRewrite,generateArticleRewrite} from '../ai-client.mjs';
@@ -98,6 +100,19 @@ const PLATFORMS={
   changed:'网易文章或翻译选项已变化，请等待当前入库完成',
   generate:articleGenerate('netease',fetchNeteaseMedia,()=>true),append:appendFiles(appendNeteaseRewrite),
  },
+ TENCENT:{
+  statusCheck(msg,sender){
+   const current=need(topFrame(sender,tencentPage),'无效腾讯新闻改写请求来源');
+   return {valid:id=>validTencentKey(id)&&id===current.key,error:'腾讯新闻文章 ID 与当前页面不一致',nonEmpty:true};
+  },
+  source(msg,sender){
+   const current=need(topFrame(sender,tencentPage),'无效腾讯新闻改写请求来源'),post=validateTencentSource(msg.post);
+   return samePage(post.key===current.key&&post.url===current.url,post,'腾讯新闻文章和当前页面不一致，请重试');
+  },
+  omitted:true,rowId:tencentRowId,sourceId:tencentRowKey,
+  changed:'腾讯新闻文章或翻译选项已变化，请等待当前入库完成',
+  generate:articleGenerate('tencent',fetchTencentMedia),append:appendFiles(appendTencentRewrite),
+ },
  WEIBO:{
   statusCheck(msg,sender){return {valid:id=>weiboSenderAllows(sender,id),error:'无效微博状态请求',nonEmpty:true};},
   source(msg,sender){
@@ -138,7 +153,7 @@ function status(platform,msg,sender){
 // 合并连点；生成期间来源内容变了就拒绝。sourceOf 给出 sourceId 里存的来源名。
 function createCollector({rowId,sourceId,sourceOf=post=>post.key,changed,generate,append,details=()=>({})}){
  const flights=new Map();
- return async post=>{
+ return async (post,reauthorize)=>{
   const targetLanguage=translationLanguage(await read(COPY_LANGUAGE_KEY)),id=rowId(post),key=sourceOf(post);
   const current=await serial(getPostCopies);
   const existing=current.rows.find(row=>row.id===id||sourceId(row)===key);
@@ -148,8 +163,12 @@ function createCollector({rowId,sourceId,sourceOf=post=>post.key,changed,generat
   if(!entry){entry={fingerprint,task:generate(post,targetLanguage)};flights.set(id,entry);}
   try{
    const generated=await entry.task;
+   // The worker provides the capability, never the content-script message.
+   // Don't hold the storage queue while checking after a long generation.
+   const check=await reauthorize?.();
    return await serial(async()=>{
     const result=append(await getPostCopies(),post,generated,targetLanguage);
+    check?.();
     if(result.added)await commitPostCopies(result.library);
     return {...summary(result.added,result.row,result.library),...details(result.row)};
    });
@@ -157,14 +176,36 @@ function createCollector({rowId,sourceId,sourceOf=post=>post.key,changed,generat
  };
 }
 
+// A list can supply an article link, never the body, sender identity or images.
+// Only the reader's matching detail page can supply those to the same collector.
+function tencentListHandlers(platform,collect){
+ const list={...platform,statusCheck(msg,sender){
+  need(topFrame(sender,globalThis.XAssistantTencentSource.listPage),'无效腾讯新闻列表来源');
+  return {valid:validTencentKey,error:'腾讯新闻列表 ID 无效',nonEmpty:true};
+ }};
+ const lookup=(msg,sender)=>serial(()=>status(list,msg,sender));
+ return [
+  ['TENCENT_LIST_STATUS',lookup],
+  ['TENCENT_LIST_ADD',async(msg,sender,reauthorize)=>{
+   const target=need(tencentPage(msg.url),'无效腾讯新闻文章地址');
+   need(target.url===msg.url&&sender.tab?.active===true&&!sender.tab.incognito,'请在当前腾讯新闻列表中点击');
+   const {existing}=await lookup({ids:[target.key]},sender);
+   if(existing.length)return {added:false,omittedImages:0};
+   const post=validateTencentSource(await readTencentArticle(target,sender));
+   need(post.key===target.key,'腾讯新闻原文已变化，未加入文案库');
+   return {...await collect(post,reauthorize),omittedImages:post.omittedImages};
+  }],
+ ];
+}
 // 消息名 → 处理函数，供 background.js 直接分发。
 export const REWRITE=Object.fromEntries(Object.entries(PLATFORMS).flatMap(([name,platform])=>{
  const collect=createCollector(platform);
  return [
+  ...(name==='TENCENT'?tencentListHandlers(platform,collect):[]),
   [name+'_REWRITE_STATUS',(msg,sender)=>serial(()=>status(platform,msg,sender))],
-  [name+'_REWRITE_ADD',async(msg,sender)=>{
+  [name+'_REWRITE_ADD',async(msg,sender,reauthorize)=>{
    const post=await platform.source(msg,sender);
-   const result=await collect(post);
+   const result=await collect(post,reauthorize);
    return platform.omitted?{...result,omittedImages:post.omittedImages}:result;
   }],
  ];

@@ -11,7 +11,7 @@
   const n=Number(match[1].replace(/,/g,'')+(match[2]?'.'+match[2]:''))*(unit[match[3]?.toLowerCase()]||1);
   return Number.isSafeInteger(Math.round(n))?Math.round(n):null;
  }
- const terms={heat:'热度|热值|热力|人气',views:'次?阅读|次?浏览|次?播放|次?观看|次?查看|views?|impressions?',likes:'赞同|点赞|喜欢|赞|likes?',comments:'评论|跟贴|跟帖|回复|条评论|repl(?:y|ies)|comments?',shares:'次?转帖|转发|转载|分享|reposts?'};
+ const terms={heat:'热度|热值|热力|人气',views:'次?阅读|次?浏览|次?播放|次?观看|次?查看|views?|impressions?',likes:'赞同|点赞|喜欢|赞|likes?',comments:'评论|跟贴|跟帖|条回复|回复|条评论|repl(?:y|ies)|comments?',shares:'次?转帖|转发|转载|分享|reposts?'};
  const labels=Object.fromEntries(Object.entries(terms).map(([kind,words])=>[kind,[
   new RegExp('(?:^|[^\\d.,:])('+countPattern+')\\s*(?:'+words+')(?!数|排行)','i'),
   new RegExp('(?:'+words+')(?:数|量)?\\s*[:：]?\\s*('+countPattern+')(?![\\d.,:])','i'),
@@ -62,16 +62,18 @@
  const used=(cards,idOf,scoresOf)=>cards.map(card=>({card,id:idOf(card),scores:scoresOf(card)})).filter(x=>x.id);
  const specific=(card,selector,kind)=>{
   for(const node of found(card,selector)){
-   if(node.closest('article[data-testid="tweet"]')!==card||node.closest('[data-testid="quoteTweet"],[role="link"]:not(a)'))continue;
+   if(node.closest('article')!==card||node.closest('[data-testid="quoteTweet"],[role="link"]:not(a)'))continue;
    const n=metric(values(node),kind,{bare:true});if(n!==null)return n;
   }
   return null;
  };
  function xRows(doc){
-  const cards=found(doc,'main article[data-testid="tweet"]');
+  const reader=globalThis.DengshenXRead;
+  const cards=reader?reader.posts(doc).filter(a=>a.closest('main')):found(doc,'main article[data-testid="tweet"]');
   return used(cards,card=>{
+   if(reader)return reader.permalink(card)?.pathname.match(/\/status\/(\d+)\/?$/)?.[1]||null;
    for(const t of found(card,'a[href] > time')){
-    if(t.closest('article[data-testid="tweet"]')!==card||t.closest('[data-testid="quoteTweet"],[role="link"]:not(a)'))continue;
+    if(t.closest('article')!==card||t.closest('[data-testid="quoteTweet"],[role="link"]:not(a)'))continue;
     const u=asUrl(t.parentElement?.href),match=u?.hostname==='x.com'&&u.pathname.match(/^\/[A-Za-z0-9_]+\/status\/(\d+)\/?$/);
     if(match)return match[1];
    }
@@ -83,7 +85,7 @@
     comments:specific(card,'[data-testid="reply"]','comments'),
     shares:specific(card,'[data-testid="retweet"],[data-testid="unretweet"]','shares')
    };
-   const group=[...card.querySelectorAll('[role="group"][aria-label]')].find(e=>e.closest('article[data-testid="tweet"]')===card&&!e.closest('[data-testid="quoteTweet"],[role="link"]:not(a)'));
+   const group=reader?reader.postGroup(card):[...card.querySelectorAll('[role="group"][aria-label]')].find(e=>e.closest('article')===card&&!e.closest('[data-testid="quoteTweet"],[role="link"]:not(a)'));
    for(const kind of Object.keys(scores))if(scores[kind]===null)scores[kind]=metric(values(group),kind);
    return scores;
   });

@@ -6,7 +6,7 @@ export async function detectAccount(){
  for(const tab of tabs.slice(0,5)){
   try{
    const [hit]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>{
-    const href=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href');
+    const read=globalThis.DengshenXRead,href=(read?read.profile():document.querySelector('a[data-testid="AppTabBar_Profile_Link"]'))?.getAttribute('href');
     return href&&/^\/[A-Za-z0-9_]{1,15}$/.test(href)?href:null;}});
    if(hit?.result)return {account:hit.result,tabId:tab.id,hasTab:true};
   }catch{} // 页面未加载完或已丢弃，试下一个

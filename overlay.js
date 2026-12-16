@@ -35,21 +35,25 @@
  const randomWait=async(min,max,signal,label,validate)=>{const seconds=core.randomSeconds(min,max),total=seconds*1000,deadline=performance.now()+total;if(total<=0){setProgress(0);return;}for(;;){check(signal);validate?.();const remaining=Math.max(0,deadline-performance.now());setProgress(1-remaining/total);$('[data-status="interaction"]').textContent=`${label} · ${core.formatSeconds(remaining/1000)} 秒`;if(remaining<=0){setProgress(0);return;}await sleep(Math.min(document.hidden?1000:100,remaining),signal);}};
 
  const moreSelector='[data-testid="tweet-text-show-more-link"]';
+ const reader=globalThis.DengshenXRead;
  const postInfo=a=>{
   const row=globalThis.XAssistantDOM.post(a,account||'/'+selfHandle());if(!row)return null;
   const analytics=a.querySelector(`a[href$="/status/${row.id}/analytics"]`);
+  const metrics=row.groupLabel;
   const authorLink=[...a.querySelectorAll('a[href]')].find(x=>{try{return new URL(x.href).pathname.toLowerCase()==='/'+row.author.toLowerCase()}catch{return false}});
   const hasMedia=[...a.querySelectorAll('[data-testid="tweetPhoto"],[data-testid="videoPlayer"]')].some(n=>
    n.closest('article')===a&&!n.closest('[data-testid="quoteTweet"],[data-testid="card.wrapper"],[role="link"]:not(a),[hidden],[inert],[aria-hidden="true"]'));
   return {...row,path:new URL(row.url).pathname,displayName:(authorLink?.textContent||'').trim(),text:row.text.trim(),hasMedia,
-   comments:core.postComments(a),likes:core.postLikes(a),views:core.parseViews(analytics?.getAttribute('aria-label'))??core.parseViews(analytics?.textContent)};
+   comments:metrics?core.parseComments(metrics):core.postComments(a),likes:metrics?core.parseLikes(metrics):core.postLikes(a),
+   views:core.parseViews(analytics?.getAttribute('aria-label'))??core.parseViews(analytics?.textContent)??core.parseViews(metrics)};
  };
- const selfHandle=()=>{const a=document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');try{return new URL(a?.href).pathname.slice(1).toLowerCase()}catch{return'';}};
+ const selfHandle=()=>{const a=reader?reader.profile():document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');try{return new URL(a?.href).pathname.slice(1).toLowerCase()}catch{return'';}};
  const visiblePosts=()=>{
   const card='article[data-testid="tweet"]',outside='[hidden],[inert],[aria-hidden="true"],[role="dialog"],[role="alertdialog"],aside,[role="complementary"]';
-  const columns=[...document.querySelectorAll('[data-testid="primaryColumn"]')].filter(column=>column.isConnected&&!column.closest(outside));
+  const selector=reader&&!document.querySelector('[data-testid="primaryColumn"]')?'main':'[data-testid="primaryColumn"]';
+  const columns=[...document.querySelectorAll(selector)].filter(column=>column.isConnected&&!column.closest(outside));
   if(columns.length!==1)return [];
-  return [...columns[0].querySelectorAll(card)].filter(article=>{
+  return (reader?reader.posts(columns[0]):[...columns[0].querySelectorAll(card)]).filter(article=>{
    if(!article.isConnected||article.closest(outside)||article.parentElement?.closest(card))return false;
    const bounds=article.getBoundingClientRect();
    return bounds.bottom>0&&bounds.top<innerHeight&&!/Promoted|推广|推荐广告/i.test(article.innerText);

@@ -110,15 +110,29 @@
       globalThis.XAssistantWorkspace?.progress?.('等待回复发送许可');
       let sendButtons,clickedAt=null,secondClick=false;
       const notification=module==='notifications'&&detailInline,tracked=notification&&typeof checkReply==='function'&&typeof onHold==='function';
-      const denial=()=>{const r=receipt?.nativeResult;return r?.kind==='not_sent'&&r.evidence==='x_create_result'&&r.parentId===row.id?r:null;};
-      const canRetry=()=>{const r=denial();return !receipt.poll()&&r?.code===130&&r.reason==='temporary_rejection'&&!(r.retryAt>Date.now());};
+      // X may replace just the textbox when inserting a refusal. Never
+      // adopt a different composer, target, or editor while ours is live.
+      const duplicateEditor=()=>{
+        if(D.account()!==account.toLowerCase())return null;
+        const live=D.detailReply(row);
+        return live?.dialog===dialog&&(live.editor===editor||
+          editor.isConnected===false&&live.article===row.article&&live.editor?.isConnected)?live.editor:null;
+      };
+      const denial=()=>{
+        const r=receipt?.nativeResult;
+        const native=r?.kind==='not_sent'&&r.evidence==='x_create_result'&&r.parentId===row.id?r:null;
+        // A current X notice must interrupt the wait and veto a temporary
+        // retry. Never let a duplicate hide a platform cooldown.
+        return native?.code===88?native:(notification&&receipt?.refusal)||native;
+      };
+      const canRetry=()=>{if(receipt.poll())return false;const r=denial();return r?.code===130&&r.reason==='temporary_rejection'&&!(r.retryAt>Date.now());};
       const click=async retry=>{
         try {
         await globalThis.XAssistantActions.click({module,runId,account,kind:'reply',signal,
           beforeClick:async()=>{
             guard();
             if(retry&&!canRetry())throw new T.TaskError('RETRY_RECHECK','原拒绝回执已变化');
-            await patch({phase:'submitting',text,...(tracked||onInteractionTimeout?{rowId:row.id}:{}),submittedAt:new Date().toISOString()});
+            await patch({phase:'submitting',text,...(notification||onInteractionTimeout?{rowId:row.id}:{}),submittedAt:new Date().toISOString()});
             await onBeforeSubmit();
             await T.sleep(500,signal,deadline);
           },
@@ -131,7 +145,8 @@
             if(retry){if(!canRetry())throw new T.TaskError('RETRY_RECHECK','重新发送前凭证已变化');receipt.close();}
             receipt=globalThis.XAssistantPostingReceipt.create({document,MutationObserver,account,text,setInterval,clearInterval,
               ...(notification?{native:globalThis.XAssistantPostingNative?.create({document,button:sendButtons[0],account,text,parentId:row.id,timeout:45000}),
-              replyTarget:{primary:()=>document.querySelector('[data-testid="primaryColumn"]'),matchesParent:id=>D.directChildOf?.(id,row.id)===true}}:{})});
+              replyTarget:{composer:dialog,bound:()=>!!duplicateEditor(),
+                primary:()=>document.querySelector('[data-testid="primaryColumn"]'),matchesParent:id=>D.directChildOf?.(id,row.id)===true}}:{})});
             guard();
           },
           click:()=>{submitted=true;if(retry)secondClick=true;clickedAt=Date.now();sendButtons[0].click();},
@@ -147,7 +162,7 @@
           const seen=await T.waitForPage(()=>{const r=receipt.poll();return r?.kind==='confirmed'?r:null;},{timeout:remaining()});
           return Date.now()<end?seen:null;
         }
-        let seen=await T.waitForPage(()=>receipt.poll()||(tracked&&(receipt.hint||denial())?{check:true}:null),{timeout:remaining()});
+        let seen=await T.waitForPage(()=>receipt.poll()||denial()||(tracked&&receipt.hint?{check:true}:null),{timeout:remaining()});
         if(seen?.kind==='confirmed')return seen;
         if(tracked&&denial())return receipt.poll()||denial();
         if(tracked&&!receipt.refusal){globalThis.XAssistantWorkspace?.progress?.('独立打开原评论，核对本人回复');
@@ -155,7 +170,7 @@
           if(checked?.kind==='confirmed'&&checked.parentId===row.id)return checked;
           if(!denial()&&remaining()>0)await T.waitForPage(()=>receipt.poll()||denial(),{timeout:remaining()});
         }
-        return notification?(receipt.poll()||receipt.atDeadline?.()):null;
+        return notification?(receipt.poll()||denial()||receipt.atDeadline?.()):null;
       };
       await click(false);let result=await verify();
       if(tracked&&result?.kind==='not_sent'&&canRetry()){
@@ -164,19 +179,25 @@
         if(canRetry()&&await click(true))result=await verify();
         else result=receipt.poll()||denial();
       }
-      if(notification&&result?.kind==='rejected'&&result.reason==='duplicate'&&result.evidence==='x_notice'){
+      const duplicate=result?.reason==='rate_limit'?receipt.duplicateNotice:result;
+      if(notification&&duplicate?.kind==='rejected'&&duplicate.reason==='duplicate'&&duplicate.evidence==='x_notice'){
         // Persist target-specific suppression before cleanup/Back. Do not call
         // onConfirmed: X rejected this submission and proved no new reply ID.
-        await onDuplicate(result);
+        await onDuplicate(duplicate);
+        if(editor.isConnected===false)editor=duplicateEditor()||editor;
         cleanOwned();
-        return {action:'skip',skipReason:'platform_duplicate',postId:row.id,receipt:result};
+        if(result.reason==='rate_limit')throw Object.assign(new T.TaskError('RATE_LIMIT','X 已明确限流'),{httpStatus:429,retryAt:result.retryAt});
+        return {action:'skip',skipReason:'platform_duplicate',postId:row.id,receipt:duplicate};
       }
       if(tracked&&result?.kind!=='confirmed'){
         const finalDenial=denial();
         // Generic or absent evidence never releases the claim. The generated
         // text remains in durable storage even after its verified editor is cleared.
         const reason=finalDenial?.code===130?'temporary_rejection':finalDenial?.code===88?'rate_limit':'pending_readback';
-        await onHold(reason,finalDenial);cleanOwned();
+        await onHold(reason,finalDenial);
+        if(reason==='pending_readback'&&editor.isConnected!==false&&globalThis.XAssistantCore.editorText(editor).trim())
+          throw new T.TaskError('RESIDUAL_DRAFT','结果待核对，保留未清空的回复框，不重发');
+        cleanOwned();
         if(reason==='rate_limit'||result?.reason==='rate_limit')throw Object.assign(new T.TaskError('RATE_LIMIT','X 已明确限流'),{httpStatus:429,retryAt:finalDenial?.retryAt});
         return {action:'skip',skipReason:reason,postId:row.id};
       }
@@ -227,7 +248,10 @@
       throw new T.TaskError('INLINE_ROUTE_REQUIRED','后台工作页必须先核对目标详情，未打开通用发帖框');
     const binding={module,runId,account,postId:row.id};
     if((module==='notifications'?D.replyVideoOnly?.(row):D.replyHasVideo?.(row)))return {action:'skip',text:'',postId:row.id,skipReason:'video_post'};
-    const claim=await api.call({kind:'REPLY_CLAIM',...binding,...(options.postQuota?{rootId:options.rootId,...(options.followerCandidate?{followerAuthor:row.author.toLowerCase()}:{})}:{})});
+    // A mention may belong to somebody else's conversation. It has a real
+    // direct parent but no owner-root quota; never infer a root from a prior run.
+    const mention=module==='notifications'&&options.detailInline&&options.scope==='mention'&&options.rootId==null&&!options.postQuota;
+    const claim=await api.call({kind:'REPLY_CLAIM',...binding,...(mention?{scope:'mention',author:row.author.toLowerCase()}:{}),...(options.postQuota?{rootId:options.rootId,...(options.followerCandidate?{followerAuthor:row.author.toLowerCase()}:{})}:{})});
     if(!claim.claimed&&claim.reason==='root_limit')throw new T.TaskError('REPLY_ROOT_LIMIT','非确认关注者已达此原帖的 10 条回复上限');
     if(!claim.claimed)throw new T.TaskError('REPLY_ALREADY_CLAIMED','此评论已由其他模块处理或结果待核对，已跳过');
     let held=false,duplicateReceipt=null,confirmedReceipt=null,releaseComposer,failure=null;
@@ -245,11 +269,12 @@
         options.validate=current=>{validate?.(current);prepared.validatePrepared?.();};
       }
       if(!options.detailInline)releaseComposer=globalThis.XAssistantWorkspace?.beginComposer();
-      const recovery=module==='notifications'&&options.detailInline&&options.rootId&&options.onHold?{
-        checkReply:()=>api.call({kind:'REPLY_READBACK',...binding,claimId:claim.claimId,author:row.author.toLowerCase(),root:options.rootId}),
+      const target=mention?{scope:'mention'}:{root:options.rootId};
+      const recovery=module==='notifications'&&options.detailInline&&(options.rootId||mention)&&options.onHold?{
+        checkReply:()=>api.call({kind:'REPLY_READBACK',...binding,claimId:claim.claimId,author:row.author.toLowerCase(),...target}),
         onHold:async(reason,receipt)=>{
           if(reason==='pending_readback')await api.call({kind:'REPLY_SETTLE',...binding,claimId:claim.claimId,outcome:'unknown',
-            deferred:{author:row.author,root:options.rootId,text:options.text}});
+            deferred:{author:row.author.toLowerCase(),...target,text:options.text}});
           else await settle('released',receipt);
           held=true;await options.onHold(reason,receipt,options.text);
           await options.patch({phase:'notification_scan',submittedAt:null});
@@ -279,7 +304,11 @@
       failure=error;
       if(held){error.heldReply=true;error.preserveDrafts=true;throw error;}
       if(duplicateReceipt){error.duplicateSkipped=true;error.preserveDrafts=true;throw error;}
-      try{await settle(confirmedReceipt?'confirmed':error.submitted?'unknown':'released',confirmedReceipt);}
+      try{
+        const settled=await settle(confirmedReceipt?'confirmed':error.submitted?'unknown':'released',confirmedReceipt);
+        if(module==='notifications'&&!confirmedReceipt&&!error.submitted&&!error.confirmed&&
+           settled?.status==='released'&&settled.claimId===claim.claimId&&claim.claimId)error.claimReleased=true;
+      }
       catch{error.message+='；跨模块发送记录待核对，不会自动重发';}
       if(confirmedReceipt){error.submitted=true;error.confirmed=true;}
       throw error;

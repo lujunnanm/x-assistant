@@ -12,9 +12,9 @@ const rows={};
 async function keyStatus(){
  const data=await chrome.storage.local.get(API_KEY_STORAGE),saved=!!data[API_KEY_STORAGE];
  $('api-status').dataset.state=saved?'saved':'empty';
- $('api-status').textContent=saved?'密钥已保存在本浏览器，重启无需重填。':'还没有密钥，请粘贴后点「验证并保存」。';
+ $('api-status').textContent=saved?'密钥仅存本浏览器。':'粘贴密钥后验证并保存。';
  $('api-chip').textContent=saved?'已配置':'未配置';$('api-chip').dataset.tone=saved?'on':'warn';
- $('api-key').placeholder=saved?'已保存；要更换请粘贴新密钥':'粘贴 API Key';
+ $('api-key').placeholder=saved?'粘贴新密钥可更换':'粘贴 API Key';
  $('api-remove').disabled=!saved;
 }
 
@@ -32,7 +32,7 @@ async function saveKey(){
 
 function lastLine(task){
  const call=last[task];
- if(!call)return '还没有调用记录';
+ if(!call)return '暂无调用';
  return ['最近一次 '+new Date(call.at).toLocaleTimeString(),call.ok?'成功':'失败'+(call.error?'（'+call.error+'）':''),
   (call.ms/1000).toFixed(1)+' 秒',modelInfo(call.model).name+' · 思考'+THINKING[call.thinking]?.label,
   call.tokens?call.tokens.toLocaleString()+' tokens':null,call.fallbackFrom?'因含图改用 Flash':null].filter(Boolean).join(' · ');
@@ -92,7 +92,7 @@ function render(){
 
 function bindLanguage(){
  const select=$('copy-language'),status=$('copy-language-status');let saved='';
- const render=()=>{select.value=saved;select.disabled=false;status.textContent='下一次点「+」时生效，不改已有文案。';};
+ const render=()=>{select.value=saved;select.disabled=false;status.textContent='下次改写生效，不改已有文案。';};
  chrome.storage.local.get(COPY_LANGUAGE_KEY).then(data=>{saved=translationLanguage(data[COPY_LANGUAGE_KEY]);render();}).catch(e=>{status.textContent='读取失败：'+e.message;});
  select.onchange=async()=>{
   select.disabled=true;
@@ -104,7 +104,7 @@ function bindLanguage(){
 
 function bindViral(){
  const status=$('viral-status');let on=true,rules=null;
- const render=()=>{status.textContent=on&&rules?.ok===false?'服务器还没下发爆款规则，正在用插件内置规则。':'';};
+ const render=()=>{status.textContent=on&&rules?.ok===false?'未收到远程规则，使用内置规则。':'';};
  bindSwitch($('viral-toggle'),{key:VIRAL_REWRITE_KEY,label:'爆款叙事改写',status,onRender:value=>{on=value;render();}});
  chrome.storage.local.get(VIRAL_RULES_STATUS_KEY).then(d=>{rules=d[VIRAL_RULES_STATUS_KEY]||null;render();}).catch(()=>{});
  onLocalChange([VIRAL_RULES_STATUS_KEY],changes=>{rules=changes[VIRAL_RULES_STATUS_KEY].newValue||null;render();});

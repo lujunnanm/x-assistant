@@ -6,10 +6,10 @@
  const cards=new Map();
  let scheduled=false,stopped=false;
  function state(button,key,message){
-  const mark={ready:'+',busy:'···',saved:'✓',error:'!'}[key];
+  const mark={ready:'+',busy:'···',saved:'✓',error:'↻'}[key];
   if(button.textContent!==mark)button.textContent=mark;
   button.dataset.state=key;button.disabled=key==='busy'||key==='saved';
-  button.title=message;button.setAttribute('aria-label',message);
+  button.title=message;button.setAttribute('aria-label',message);globalThis.XAssistantRuntime.memberUI?.describe(button,message);
  }
  async function fetchStatus(items){
   if(!items.length)return;
@@ -29,12 +29,13 @@
  async function collect(event,entry){
   if(!event.isTrusted||cards.get(entry.card)!==entry||entry.button.disabled)return;
   event.preventDefault();event.stopPropagation();
+  if(!await globalThis.XAssistantRuntime.memberUI?.allow(event,entry.button))return;
   entry.busy=true;entry.status++;
   state(entry.button,'busy','正在读取当前微博并加入文案库');
   try{
    await expand(entry.card,entry.identity);
    const post=read(entry.card,entry.identity);
-   const result=await globalThis.XAssistantRuntime.call({kind:'WEIBO_REWRITE_ADD',post});
+   const result=await globalThis.XAssistantRuntime.memberUI.collect('WEIBO_REWRITE_ADD',post);
    if(cards.get(entry.card)!==entry)return;
    state(entry.button,'saved',result.omittedImages?'已加入文案库；仅保留前 4 张配图':'已加入文案库');
   }catch(error){
@@ -56,7 +57,9 @@
    const entry={...current,button,status:0,busy:false};
    cards.set(card,entry);state(button,'ready',ready);
    button.addEventListener('click',event=>collect(event,entry));
-   current.anchor.after(button);
+   // Keep in the metadata row; do not insert inside the time link or its wrappers.
+   const mount=current.anchor.parentElement?.closest('a,button,[role="button"]');
+   (mount&&mount!==card&&card.contains(mount)?mount:current.anchor).after(button);
    added.push(entry);
   }
   for(const [card,entry] of cards)if(!seen.has(card)){entry.button.remove();cards.delete(card);}

@@ -26,7 +26,7 @@ export const K=Object.freeze({
  RUNTIME_INTERACTION:'xAssistantRuntimeV1'
 });
 export const ACCOUNT=/^\/[A-Za-z0-9_]{1,15}$/;
-export const AI_MODULES=['posting','interaction','notifications']; // Follow-back never uses AI.
+export const AI_MODULES=['interaction','notifications']; // Posting uses saved text; follow-back never uses AI.
 
 export const read=async key=>(await chrome.storage.local.get(key))[key];
 export const write=(key,value)=>chrome.storage.local.set({[key]:value});

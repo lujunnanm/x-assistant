@@ -1,0 +1,25 @@
+#ds-api-guide[hidden]{display:none!important}
+#ds-api-guide{
+ display:flex;align-items:center;flex-wrap:wrap;column-gap:16px;row-gap:10px;
+ padding:14px 16px;margin:0 0 16px;background:#fbbd4010;border:1px solid #eeb55050;
+ border-radius:14px;text-align:left;line-height:1.55;color:#ffe2a8;overflow-wrap:anywhere;
+}
+#ds-api-guide[data-key-state="ready"]{color:#b9f3d7;border-color:#80e1b74a;background:#80e1b70d}
+#ds-api-guide>div{flex:1 1 220px}
+#ds-api-guide strong{display:block;font-size:14px;font-weight:650;letter-spacing:.01em}
+#ds-api-guide p{font-size:13px;margin:3px 0 0;line-height:1.55;color:#d5d8e0}
+#ds-api-guide a{padding:9px 14px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:650;background:#ffda8b;color:#251a09;border-radius:10px;text-decoration:none}
+#ds-api-guide a:hover{background:#ffe7b8}
+#ds-api-guide a:focus-visible{outline:2px solid #b3e4ff;outline-offset:3px}
+#ds-api-guide a[hidden]{display:none!important}
+
+/* 仅布局：控件对齐、文本换行和窄屏适配。 */
+#ds-api-guide{gap:12px 16px;min-width:0;padding:16px;line-height:1.5}
+#ds-api-guide > div{flex:12 1 17rem;min-width:0}
+#ds-api-guide strong{font-size:15px;line-height:1.5;text-wrap:balance}
+#ds-api-guide p{margin:4px 0 0;max-width:70ch;font-size:14px;line-height:1.6}
+#ds-api-guide a{flex:1 1 auto;min-height:40px;padding:8px 16px;font-size:14px;line-height:1.4;text-align:center}
+#ds-api-guide[hidden],#ds-api-guide a[hidden]{display:none!important}
+@media (max-width:460px){
+ #ds-api-guide{padding:12px}
+}

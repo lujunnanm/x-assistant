@@ -1,0 +1,71 @@
+/* Draw one edge within the extension document so the same mask and
+   colors work in embedded panels on any site and in the standalone view. */
+@media(forced-colors:none){
+ html[data-card] body.settings-panel::after,
+ html:not([data-card]) body.settings-panel :is(.workspace,#device-gate)::after{
+  content:"";position:absolute;inset:0;z-index:1000;pointer-events:none;border-radius:inherit;
+  padding:2px;background:var(--ds-static-rim);opacity:1;
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+ }
+ html[data-card] body.settings-panel::after{position:fixed;border-radius:32px}
+}
+@media(max-width:600px),(max-height:500px){
+ html[data-card] body.settings-panel::after{border-radius:21px}
+}
+/* Liquid selection keeps its own rim. The search shortcut stays gold. */
+html[data-card] body .glass-nav #settings-nav[data-liquid],
+html body #analytics-root #app .tabs[data-liquid]{position:relative;inset:auto}
+html body .glass-nav #settings-nav[data-liquid],
+html body #analytics-root #app .tabs[data-liquid]{isolation:isolate}
+html body .glass-nav #settings-nav[data-liquid] a,
+html body #analytics-root #app .tabs[data-liquid] button[role=tab]{
+ border-radius:22px;--ring-opacity:0;box-shadow:none;background:transparent;
+ --type-shadow:0 1px 2px #0008,0 0 4px #0003;color:#f2f5fae6;
+ transition:background-color .14s,color .14s
+}
+html body .glass-nav #settings-nav[data-liquid] a[aria-current],
+html body #analytics-root #app .tabs[data-liquid] button[aria-selected=true]{
+ --ring-opacity:0;color:white;background:transparent;box-shadow:none;text-shadow:0 1px 2px #0008;font-weight:690
+}
+html body .glass-nav #settings-nav[data-liquid] a:not([aria-current]):hover,
+html body #analytics-root #app .tabs[data-liquid] button:not([aria-selected=true]):hover{
+ color:white;background:#ffffff12;box-shadow:none
+}
+html body .glass-nav #settings-nav[data-liquid] a.search-shortcut:not([aria-current]){
+ color:#ffdd96;background:linear-gradient(112deg,#ffcc7119,#ffca6010);
+ box-shadow:inset 0 0 0 1px #ffda892e;text-shadow:0 1px 2px #21140785
+}
+html body .glass-nav #settings-nav[data-liquid] a.search-shortcut:not([aria-current]):hover{background:#f6b54833}
+html body .glass-nav #settings-nav[data-liquid] a.search-shortcut:focus-visible{outline-color:#fff0bd}
+html[data-card] .glass-nav{--glass-bar:linear-gradient(180deg,#ffffff0a,#1010150d)}
+html[data-card] body .workspace{
+ --type-shadow:0 1px 2px #0008,0 0 4px #0003;
+ --ds-rim:var(--ds-static-rim);
+ --ds-wash:linear-gradient(120deg,#c8edff33,#eff5ff1a);
+ --ds-face:linear-gradient(148deg,#ffffff0e,#ffffff05)
+}
+html[data-card] body #app #numbers>div strong{font-weight:650;letter-spacing:-.028em}
+html[data-card] body #app :is(td,th){font-variant-numeric:tabular-nums}
+html[data-card] body #app :is(#numbers>div,th,.sync-strip,.tick){font-weight:530;color:#f0f5ffdc}
+html[data-card] body #app td.text a{font-weight:510}
+html[data-card] body #app tbody tr:hover{background:#ffffff0b}
+@media(prefers-reduced-motion:reduce){
+ html body [data-liquid] *{transition:none!important}
+}
+html body .glass-tools #ds-full-motion{
+ display:flex;justify-content:space-between;align-items:center;
+ width:100%;padding:8px 12px;min-height:34px;gap:10px;font-size:14px;
+ color:inherit;background:transparent;box-shadow:none;border:none;white-space:nowrap
+}
+html body .glass-tools #ds-full-motion:hover{background:#ffffff15}
+#ds-full-motion span{font-size:13px;opacity:.85}
+#ds-full-motion[aria-pressed=true] span{opacity:1;color:var(--ice,#87e5ff)}
+@media(prefers-reduced-motion:no-preference){
+ .glass-nav .more-menu[open] .glass-tools{transform-origin:top right;animation:ds-tools-in .15s cubic-bezier(.2,.8,.2,1)}
+ @keyframes ds-tools-in{from{opacity:0;transform:translateY(-4px) scale(.988)}}
+}
+html body.settings-panel .glass-tools{border:1px solid #badbff61;box-shadow:inset 0 1px #ffffff33,0 14px 36px #080b144d}
+html body.settings-panel #library-confirm{background:#20232bf5;border:1.5px solid #b5d8ff9c;border-radius:22px;color:white}
+html body.settings-panel #library-confirm-accept{--ds-rim:linear-gradient(130deg,#ffc4b4,#ff616c);color:#ffd0ce}
+html body.settings-panel #contact-support:empty{display:none}
+

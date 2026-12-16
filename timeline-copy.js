@@ -1,10 +1,17 @@
 // Adds one native-sized control to every post and comment on X.
 (()=>{
- const ARTICLE='article[data-testid="tweet"]',BUTTON='[data-sacred-copy-post]',MORE='[data-testid="tweet-text-show-more-link"]';
+ const ARTICLE='article',BUTTON='[data-sacred-copy-post]',MORE='[data-testid="tweet-text-show-more-link"]';
  const owns=(node,article)=>node?.closest?.(ARTICLE)===article;
- const actionGroup=article=>[...article.querySelectorAll('[role="group"]')].find(group=>owns(group,article)&&
+ const nativeGroup=article=>[...article.querySelectorAll('[role="group"]')].find(group=>owns(group,article)&&
   ['[data-testid="reply"]','[data-testid="retweet"],[data-testid="unretweet"]','[data-testid="like"],[data-testid="unlike"]']
    .every(selector=>[...group.querySelectorAll(selector)].some(node=>owns(node,article))));
+ const actionGroup=article=>{
+  const legacy=nativeGroup(article);
+  if(legacy||article.matches('[data-testid="tweet"]'))return legacy;
+  if(!globalThis.DengshenXRead?.isPost(article))return null;
+  const footer=globalThis.DengshenXRead.postGroup(article);
+  return footer?.querySelectorAll('button[aria-label]:not([data-sacred-copy-post])').length>=2?footer:null;
+ };
  const rowFor=article=>globalThis.XAssistantDOM?.post?.(article)||null;
  const photoUrls=(article,row)=>{
   const photos=new Map();
@@ -46,7 +53,7 @@
   const mounted=[...document.querySelectorAll(ARTICLE)].map(article=>({article,row:rowFor(article)})).filter(({row})=>row?.id===root.id&&row.author.toLowerCase()===root.author.toLowerCase());
   return {...root,...mediaFor(mounted.length===1?mounted[0].article:null,root)};
  };
- const label=(button,text,state)=>{const comment=button.dataset.comment==='true',message=state==='ready'?(comment?'按后台默认语言融合评论与所属帖子后入库':'按后台默认语言改写或翻译后加入发帖文案库'):state==='saved'?(comment?'评论文案已加入发帖文案库':'文案已加入发帖文案库'):state==='busy'?(comment?'DeepSeek 正按后台默认语言融合评论与所属帖子':'DeepSeek 正按后台默认语言处理帖子正文'):state;if(button.textContent!==text)button.textContent=text;button.dataset.state=state;button.setAttribute('aria-label',message);button.title=message;};
+ const label=(button,text,state)=>{const comment=button.dataset.comment==='true',message=state==='ready'?(comment?'按后台默认语言融合评论与所属帖子后入库':'按后台默认语言改写或翻译后加入发帖文案库'):state==='saved'?(comment?'评论文案已加入发帖文案库':'文案已加入发帖文案库'):state==='busy'?(comment?'DeepSeek 正按后台默认语言融合评论与所属帖子':'DeepSeek 正按后台默认语言处理帖子正文'):state;if(button.textContent!==text)button.textContent=text;button.dataset.state=state;button.setAttribute('aria-label',message);button.title=message;globalThis.XAssistantRuntime.memberUI?.describe(button,message);};
  const buttonsFor=id=>[...document.querySelectorAll(BUTTON)].filter(button=>button.dataset.postId===id);
  let latestRevision=-1,statusScheduled=false,statusRunning=false,closed=false;const statusPending=new Set();
  const libraryState=(button,saved)=>{
@@ -82,8 +89,9 @@
  async function copy(event){
   event.preventDefault();event.stopPropagation();
   if(!event.isTrusted||this.disabled)return;
+  if(!await globalThis.XAssistantRuntime.memberUI?.allow(event,this))return;
   const article=this.closest(ARTICLE),row=rowFor(article),id=this.dataset.postId;
-  if(!row||row.id!==id)return label(this,'!','帖子已变化，请重试');
+  if(!row||row.id!==id)return label(this,'↻','帖子已变化，请重试');
   this.disabled=true;label(this,'···','busy');
   try{
    const complete=await fullRow(article,row);
@@ -93,20 +101,56 @@
    const gifCount=new Set([...(rootPost?.gifUrls||[]),...(media.gifUrls||[])]).size;
    if(!text?.trim()&&!imageCount&&!gifCount&&!media.videoUrls?.length&&!rootPost?.videoUrls?.length)throw Error('该帖子没有可复制的正文、图片、动图或视频');
    if(text?.trim()&&complete.isComment&&!complete.rootPost)throw Error('未找到评论所属帖子，请打开该评论详情后重试');
-   const result=await globalThis.XAssistantRuntime.call({kind:'TIMELINE_REWRITE_ADD',post:{id:complete.id,author:complete.author,text,url:complete.url,...(rootPost?{rootPost}:{}),...media}});
+   const result=await globalThis.XAssistantRuntime.memberUI.collect('TIMELINE_REWRITE_ADD',{id:complete.id,author:complete.author,text,url:complete.url,...(rootPost?{rootPost}:{}),...media});
    if(Number.isSafeInteger(result.revision))latestRevision=Math.max(latestRevision,result.revision);
    for(const live of buttonsFor(id)){libraryState(live,true);live.title=result.added?(gifCount?'已保存动图至文案库（已启用）':imageCount?'已保存 '+imageCount+' 张配图至文案库（已启用）':'文案已加入发帖文案库（已启用）'):'该帖子或评论已在重写文案库中';}
-  }catch(error){const live=article.querySelector(BUTTON)||this;if(live.dataset.postId===id&&live.dataset.librarySaved!=='true')label(live,'!','入库失败：'+(error?.message||'未知错误'));}
-  finally{const live=article.querySelector(BUTTON)||this;if(live.isConnected&&live.dataset.postId===id&&live.dataset.librarySaved!=='true')live.disabled=false;}
+  }catch(error){const live=article.querySelector(BUTTON)||this;if(live.dataset.postId===id&&live.dataset.librarySaved!=='true')label(live,'↻','入库失败：'+(error?.message||'未知错误'));}
+  finally{const live=article.querySelector(BUTTON)||this;if(live.isConnected&&live.dataset.postId===id&&live.dataset.librarySaved!=='true')live.disabled=live.hasAttribute('data-ds-locked');}
+ }
+ // Keep the real More button in place. Walk out of any native button wrapper
+ // to a horizontal row. With no suitable header, keep the existing group entry.
+ function headerSlot(article){
+  const more=[...article.querySelectorAll('[data-testid="caret"]')].find(n=>owns(n,article)&&
+   !n.closest('[data-testid="quoteTweet"],[data-testid="card.wrapper"],[hidden],[inert],[aria-hidden="true"]'));
+  if(!more)return null;
+  for(let at=more,i=0;i<6&&at?.parentElement&&at.parentElement!==article;i++,at=at.parentElement){
+   const parent=at.parentElement;
+   if(parent.closest('button,a,[role="button"],[role="link"],[data-testid="User-Name"]'))continue;
+   const style=getComputedStyle(parent);
+   if(!style.display.includes('flex')||style.flexDirection!=='row')continue;
+   if(![...parent.children].some(n=>n!==at&&!n.matches(BUTTON)))continue;
+   // Avoid clipping long handles to make room in a small card.
+   if(parent.querySelector('[data-testid="User-Name"]')&&parent.clientWidth<350)return null;
+   return at;
+  }
+  return null;
  }
  function install(article){
   if(!article?.isConnected)return;
-  const row=rowFor(article),group=actionGroup(article),old=article.querySelector(BUTTON);
+  if(!article.matches('[data-testid="tweet"]')&&!globalThis.DengshenXRead?.isPost(article)){
+   for(const b of article.querySelectorAll(BUTTON))if(owns(b,article))b.remove();
+   return;
+  }
+  const row=rowFor(article),group=actionGroup(article);
+  const previous=[...article.querySelectorAll(BUTTON)].filter(b=>owns(b,article));
+  const old=previous.shift();for(const duplicate of previous)duplicate.remove();
   if(!row||!group){old?.remove();return;}
-  if(old?.dataset.postId===row.id){old.dataset.comment=String(row.isComment===true);return;}
-  old?.remove();
-  const button=document.createElement('button');button.type='button';button.dataset.sacredCopyPost='';button.dataset.postId=row.id;button.dataset.comment=String(row.isComment===true);button.className='x-assistant-copy-post';
-  label(button,'+','ready');button.addEventListener('click',copy);group.append(button);checkStatus(row.id);
+  let button=old;
+  if(old?.dataset.postId!==row.id){
+   old?.remove();
+   button=document.createElement('button');button.type='button';button.dataset.sacredCopyPost='';button.dataset.postId=row.id;button.className='x-assistant-copy-post';
+   button.dataset.comment=String(row.isComment===true);
+   label(button,'+','ready');button.addEventListener('click',copy);checkStatus(row.id);
+  }
+  button.dataset.comment=String(row.isComment===true);
+  const before=headerSlot(article);
+  if(before){
+   button.dataset.dsPlacement='header';
+   if(button.nextElementSibling!==before)before.before(button);
+  }else{
+   button.dataset.dsPlacement='group';
+   if(button.parentElement!==group)group.append(button);
+  }
  }
  const pending=new Set();let scheduled=false;
  function enqueue(node){

@@ -1,7 +1,7 @@
 // One exact native author menu on the already owned interaction tab.
 export async function interactionFollowPage(row,mode,permit){
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
- const self=()=>document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+ const self=()=>globalThis.DengshenXRead?.profile()?.getAttribute('href')?.toLowerCase();
  const drafts=()=>!!document.querySelector('[role="dialog"],[role="alertdialog"],[data-testid="attachments"],[data-testid="pollCreator"]')||[...document.querySelectorAll('[contenteditable="true"]')].some(e=>e.textContent.trim())||[...document.querySelectorAll('input[type="file"]')].some(e=>e.files?.length);
  const refused=()=>{
   const alerts=[...document.querySelectorAll('[data-testid="toast"],[role="alert"]')].filter(e=>e.isConnected&&e.getClientRects().length&&!e.closest('article,[hidden],[inert],[aria-hidden="true"]')).map(e=>e.textContent||'');

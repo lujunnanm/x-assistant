@@ -1,15 +1,14 @@
-// 记录：运行日志、互动统计、回帖记忆、已关注库。
-import {$,h,send,note,action,confirmChange,onLocalChange,download} from './ui.js';
+// 记录：运行日志、互动统计、回帖记忆。
+import {$,h,send,note,action,confirmChange,onLocalChange} from './ui.js';
 import {MEMORY_KEY,stats as memoryStats} from '../reply-memory.mjs';
-import {collectFollowing} from '../following.mjs';
-import {detectAccount} from './account.js';
 
-const FOLLOWED='xAssistantFollowedV1',SCAN='xAssistantFollowingScanV1',RUNTIME='xAssistantRuntimeV1';
+const RUNTIME='xAssistantRuntimeV1';
 let logs=[];
 
 function renderLogs(){
  const module=$('log-module').value,ai={posting:'AI_POST',interaction:'AI_REPLY',notifications:'AI_NOTIFICATION_REPLY'};
- const shown=logs.filter(entry=>!module||entry.module===module||entry.message.startsWith(module+' ·')||entry.message.startsWith(ai[module]+' ·'));
+ const label={posting:'发帖',interaction:'互动',notifications:'回帖',followback:'回关'}[module];
+ const shown=logs.filter(entry=>!module||entry.module===module||[module,ai[module],label,label+'模块'].some(k=>k&&entry.message.startsWith(k+' ·')));
  $('logs').replaceChildren(...shown.map(l=>h('div',{},`${new Date(l.time).toLocaleString()} · ${l.message}`)));
 }
 
@@ -28,26 +27,6 @@ async function renderMemory(){
  $('memory-clear').disabled=!(total.authors||total.replies||total.pending);
 }
 
-async function renderFollowing(){
- const data=await chrome.storage.local.get([FOLLOWED,SCAN]);
- const scan=data[SCAN]||{},rows=Object.values(data[FOLLOWED]?.handles||{});
- $('following-status').textContent=scan.message||'尚未读取';$('following-count').textContent=`共 ${rows.length} 个账号（历史合并）`;
- $('following-read').disabled=!!scan.active;$('following-stop').disabled=!scan.active;
- $('following-list').textContent=rows.slice(-30).map(r=>r.handle).join(' · ');
-}
-
-async function readFollowing(){
- const {account}=await detectAccount();
- if(!account)throw Error('请先打开已登录的 X 页面');
- const scanId=crypto.randomUUID();
- await chrome.storage.local.set({[SCAN]:{active:true,scanId,message:'正在打开自己的关注列表'}});
- try{
-  const page=await chrome.tabs.create({url:'https://x.com'+account+'/following',active:true});
-  for(let i=0;i<100;i++){const t=await chrome.tabs.get(page.id);if(t.status==='complete')break;await new Promise(r=>setTimeout(r,100));}
-  await chrome.scripting.executeScript({target:{tabId:page.id},func:collectFollowing,args:[account,scanId]});
- }catch(e){await chrome.storage.local.set({[SCAN]:{active:false,scanId,message:'读取失败：'+e.message}});throw e;}
-}
-
 export function init(){
  $('log-module').onchange=renderLogs;
  send('GET').then(app=>{logs=app.logs||[];renderLogs();}).catch(e=>note(e.message,'error'));
@@ -56,21 +35,10 @@ export function init(){
   if(!await confirmChange('清空后，回帖不再认得以前聊过的人，也不会参考以前说过的话。已发出的回复、回复记录和文案库不受影响。','清空记忆'))return;
   await chrome.storage.local.remove(MEMORY_KEY);await renderMemory();note('回帖记忆已清空');
  },'memory');
- $('following-read').onclick=action(readFollowing,'following');
- $('following-stop').onclick=async()=>{
-  try{const s=(await chrome.storage.local.get(SCAN))[SCAN]||{};await chrome.storage.local.set({[SCAN]:{...s,active:false,message:'已请求停止读取'}});}
-  catch(e){note(e.message,'error');}
- };
- $('following-export').onclick=action(async()=>{
-  const data=(await chrome.storage.local.get(FOLLOWED))[FOLLOWED]||{handles:{}};
-  download('x-following-library.json',new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- },'following');
- onLocalChange(['app',RUNTIME,MEMORY_KEY,FOLLOWED,SCAN],changes=>{
+ onLocalChange(['app',RUNTIME,MEMORY_KEY],changes=>{
   if(changes.app){logs=changes.app.newValue?.logs||[];renderLogs();}
   if(changes[RUNTIME])renderDiagnostics(changes[RUNTIME].newValue);
   if(changes[MEMORY_KEY])renderMemory().catch(()=>{});
-  if(changes[FOLLOWED]||changes[SCAN])renderFollowing().catch(()=>{});
  });
  renderMemory().catch(()=>{$('memory-status').textContent='无法读取回帖记忆';});
- renderFollowing().catch(()=>{});
 }

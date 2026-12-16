@@ -1,0 +1,244 @@
+#contact-support details{
+ width:100%;margin:14px 0 0;padding:15px 0;
+ border:0;border-block:1px solid #ffffff29;border-radius:0;box-shadow:none;background:none;text-align:left;
+}
+#contact-support details summary{
+ display:list-item;cursor:pointer;margin:0;padding:0;color:#fff;font-size:20px;font-weight:680;line-height:1.5;
+}
+#contact-support details summary::marker{color:#ffda8b;font-size:16px}
+#contact-support details p{margin:12px 0 0;color:#e2e6ef;font-size:15px;line-height:1.7;overflow-wrap:anywhere}
+#contact-support details b{color:white;font-weight:650}
+#contact-support details[open]{max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px}
+#contact-support details p.ds-notice{color:#fff}
+#contact-support details p.ds-key b{color:#ffda8b}
+#contact-support details p.ds-key{color:#f3e3bf}
+#contact-support details p.ds-terms-version{font-size:13px;color:#ffffff8c}
+#contact-support .ds-agree{
+ display:flex;align-items:center;gap:10px;margin:10px 0 0;
+ min-height:44px;font-size:16px;font-weight:600;line-height:1.5;color:#fff;cursor:pointer;
+}
+#contact-support .ds-agree input[type=checkbox]{
+ appearance:auto;display:block;position:static;flex:none;margin:0;padding:0;
+ width:20px;height:20px;min-height:0;accent-color:#ffda8b;cursor:pointer;box-shadow:none;
+}
+#contact-support .ds-agree input:focus-visible{outline:2px solid #9edbff;outline-offset:3px}
+
+#contact-support:empty{display:none}
+#contact-support{margin:8px auto 0;line-height:1.55;min-width:0;color:var(--ink);text-align:left;overflow-wrap:anywhere}
+#contact-support p{font-size:13px;margin:8px 0;line-height:1.6}
+#contact-support .ds-top,#contact-support .ds-help,.sync-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#contact-support .ds-top strong{font-size:20px;letter-spacing:.02em;color:#fff}
+#contact-support .ds-top i{font-size:17px;letter-spacing:.05em;color:#ffda8b}
+#contact-support .ds-badge{padding:4px 11px;border:1px solid #efbe6f4a;color:#ffe3a8;background:#91590026;font-size:12px;border-radius:24px}
+#contact-support .ds-plan-heading{display:flex;justify-content:space-between;gap:6px 12px;align-items:baseline;flex-wrap:wrap;margin:18px 0 10px}
+#contact-support .ds-plan-heading strong{font-size:15px;color:#fff}
+#contact-support .ds-plan-heading span{color:#bfc6d2;font-size:12px}
+#contact-support #plan-options,#contact-support #currency-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#contact-support #plan-options:has([data-tier=recurring]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#contact-support #currency-picker .ds-plan-heading{margin-top:13px}
+#contact-support #currency-picker strong{font-size:13px;font-weight:600}
+#contact-support button.ds-currency{
+ display:block;min-width:0;border:1px solid #ffffff30;border-radius:10px;padding:9px 6px;
+ font-size:13px;line-height:1.45;font-weight:550;background:#11151c45;box-shadow:none;color:#dce1e9;
+ font-variant-numeric:tabular-nums;cursor:pointer;white-space:normal;
+}
+#contact-support button.ds-currency::after{display:none}
+#contact-support button.ds-currency:enabled:hover{border-color:#ffffff8a}
+#contact-support button.ds-currency[aria-pressed=true]{border-color:#ffda8b;color:#231a0e;background:#ffdda0;text-shadow:none}
+#contact-support button.ds-currency:focus-visible{outline:2px solid #9edbff;outline-offset:3px}
+#contact-support button.ds-currency:disabled{cursor:wait}
+#contact-support .ds-plan{
+ display:grid;min-width:0;gap:6px;align-content:center;text-align:left;padding:13px 12px;
+ height:auto;line-height:1.35;color:#dce1e9;border:1px solid #ffffff38;border-radius:14px;
+ background:#11151c45;box-shadow:none;cursor:pointer;font-size:13px;white-space:normal;
+}
+#contact-support .ds-plan::after{display:none}
+#contact-support .ds-plan:enabled:hover{background-color:#ffffff0f;border-color:#ffffff6b}
+#contact-support .ds-plan:focus-visible{outline:2px solid #9edbff;outline-offset:3px}
+#contact-support .ds-plan[aria-pressed=true]{color:#ffe3ad;background:#f0b96614;border-color:#ffda8b;box-shadow:inset 0 0 0 1px #ffda8b}
+#contact-support .ds-plan:disabled{cursor:wait}
+#contact-support .ds-plan span{display:flex;align-items:center;justify-content:space-between;gap:3px;line-height:1.5}
+#contact-support .ds-plan span::after{content:'';width:12px;height:12px;border:1px solid currentColor;border-radius:50%;flex:none}
+#contact-support .ds-plan[aria-pressed=true] span::after{background:radial-gradient(circle,#ffda8b 44%,transparent 50%)}
+#contact-support .ds-plan b{font-size:clamp(19px,4.4vw,24px);font-weight:680;color:white;font-variant-numeric:tabular-nums;letter-spacing:-.04em;white-space:nowrap}
+#contact-support .ds-plan small{font-size:12px;color:#c4cbd7;font-weight:450}
+#contact-support .ds-plan[aria-pressed=true] b{color:#ffe3ad}
+#contact-support .ds-plan[data-tier=recurring] small{color:#ffdc9b;font-weight:600}
+#contact-support #subscription-manager{border-radius:14px;border:1px solid #eac7804d;padding:14px;margin:12px 0;background:#86633514}
+#contact-support #subscription-heading{font-size:15px;color:#ffe4ac}
+#contact-support #subscription-note{color:#e6e6ed}
+#contact-support #cancel-result{color:#ffd29e}
+#contact-support #cancel-confirm{padding-top:4px;border-top:1px solid #ffffff27}
+#contact-support .ds-cancel-buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#contact-support #cancel-submit{color:#ffdbcc;background:#ab413b29}
+#contact-support #cancel-submit:not(:disabled):hover{background:#ab413b60}
+#contact-support #sub-state{color:#e6e6ed}
+#contact-support .ds-features{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:18px 0;padding:0;list-style:none;font-size:13px}
+#contact-support .ds-features li{display:flex;align-items:baseline;gap:8px;color:#f1f1f5}
+#contact-support .ds-features li::before{content:'✓';color:#98e4c2;font-weight:700}
+#contact-support .ds-billing-note{padding:10px 14px;background:#1013164a;color:#f5deb2;border-radius:11px}
+#contact-support details summary{font-size:14px}
+#contact-support .ds-agree{font-size:13px;font-weight:500;line-height:1.6;margin:6px 0}
+#contact-support .ds-agree input[type=checkbox]{height:17px;width:17px}
+#contact-support button.ds-primary{display:block;min-height:48px;height:auto;width:100%;color:#20160a;background:linear-gradient(110deg,#ffe8b2,#edbb6b);border-radius:14px;font-weight:680;font-size:15px;text-shadow:none;padding:12px;white-space:normal;box-shadow:inset 0 1px #fffb}
+#contact-support button.ds-primary:not(:disabled):hover{filter:brightness(1.09)}
+#contact-support button.ds-primary:disabled{opacity:.52;cursor:not-allowed}
+#contact-support #payment-status{color:#ffe1a4;background:#ffc4610a;padding:10px;border-radius:8px}
+#contact-support #manual-activation{
+ padding:13px 15px;margin:14px 0 18px;border:1px solid #98e4c24a;border-radius:14px;
+ background:#85eec008;max-height:none;overflow:visible;
+}
+#contact-support #manual-activation>summary{color:#b8f3d8;font-size:15px}
+#contact-support #manual-activation>summary::marker{color:#98e4c2}
+#contact-support #manual-activation p{font-size:13px;line-height:1.6}
+#contact-support .ds-code-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#contact-support .ds-code-row input{flex:1 1 14em;min-width:0;margin:0;font:13px/1.5 ui-monospace,monospace}
+#contact-support .ds-code-row button{margin:0;min-height:42px;flex:none}
+#contact-support #manual-activation .ds-code-warning,#contact-support #manual-notice{color:#ffe1a4}
+#contact-support #manual-activation #manual-result{color:#ffb9b9}
+#contact-support #manual-submit{background:linear-gradient(110deg,#cbfbe4,#8ad9b7);color:#102920}
+#contact-support #manual-conditions details{padding:10px 0}
+#contact-support #manual-conditions details[open]{padding-right:6px}
+#contact-support #pair-transfer{margin-top:16px;padding-top:14px;border-top:1px solid #ffffff26}
+#contact-support #pair-transfer p{color:#cbd3df;font-size:12px;line-height:1.6}
+#contact-support #pair-transfer #pair-message{color:#b8f3d8}
+#contact-support #pair-code{font:12px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;resize:vertical}
+#contact-support #pair-copy{margin-top:8px}
+#contact-support .ds-help{font-size:12px;color:#c2c5cc;margin:14px 0}
+#contact-support #support-open,#contact-support #support-close{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ padding:0 13px;min-height:36px;border:1px solid #81e9b64a;border-radius:10px;
+ font-size:13px;font-weight:600;line-height:1.4;color:#a9f3cf;background:#62d9a211;box-shadow:none;cursor:pointer;
+}
+#contact-support :is(#support-open,#support-close)::after{display:none}
+#contact-support :is(#support-open,#support-close):hover{background:#62d9a224}
+#contact-support :is(#support-open,#support-close,#support-dialog a):focus-visible{outline:2px solid #9edbff;outline-offset:3px}
+#contact-support #support-dialog{
+ box-sizing:border-box;width:min(342px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+ padding:16px 20px 18px;margin:auto;border-radius:20px;border:1px solid #ffffff30;
+ background:#202329;color:#f5f7fa;text-align:center;box-shadow:0 18px 60px #0007;overflow:auto;
+}
+#support-dialog::backdrop{background:#06090dc2}
+#contact-support .ds-support-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:17px}
+#contact-support #support-close{padding:0;width:36px;min-width:36px;color:#dae0e7;font-size:23px;font-weight:400;background:transparent;border:0}
+#contact-support #support-qr{
+ display:block;width:min(258px,100%);height:auto;margin:14px auto;background:#fff;
+ border-radius:12px;image-rendering:pixelated;
+}
+#contact-support #support-hint{color:#d3d8e0;margin:10px auto;max-width:22em;text-wrap:balance}
+#contact-support .ds-support-mail{border-top:1px solid #ffffff20;margin:15px 0 0;padding-top:12px;color:#b7bfcb}
+#contact-support .ds-support-mail a{display:inline-block;color:#a9f3cf;text-underline-offset:3px;max-width:100%}
+.sync-row{border-top:1px solid #ffffff26;margin-top:14px;padding-top:12px}
+.sync-row #state{font-size:13px;margin:0}
+#device-gate #device-open{margin:12px 0 0}
+html[data-card] #contact-support{display:none!important}
+.ds-internal-page .license{max-width:610px;padding:22px clamp(18px,4vw,34px)}
+.ds-internal-page .license .page-header{min-height:40px;margin:0 0 18px;padding:0}
+.ds-internal-page .license .payment-shell{padding:0;border:none;box-shadow:none;background:none}
+.ds-internal-page .license .license-brand{margin-bottom:10px}
+@media(max-width:460px){
+ #contact-support .ds-features{grid-template-columns:1fr;font-size:13px;gap:4px}
+ #contact-support .ds-top strong{font-size:17px}
+ .ds-internal-page .license .page-header h2{font-size:18px}
+ #device-gate{padding:20px 16px}
+}
+@media(max-width:510px){
+ #contact-support #plan-options,#contact-support #plan-options:has([data-tier=recurring]){grid-template-columns:1fr;gap:7px}
+ #contact-support .ds-plan{grid-template-columns:1fr auto;gap:2px 8px;padding:10px 13px}
+ #contact-support .ds-plan span{justify-content:flex-start;gap:8px}
+ #contact-support .ds-plan span::after{order:-1}
+ #contact-support .ds-plan small{margin-left:22px}
+ #contact-support .ds-plan b{grid-row:1/3;grid-column:2;align-self:center;letter-spacing:-.02em}
+}
+#contact-support .ds-benefits{display:grid;gap:9px;background:#ffffff05;border:1px solid #ffffff17;padding:12px 14px;margin:14px 0 8px;border-radius:12px;font-size:13px}
+#contact-support .ds-benefits div{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:14px;line-height:1.55}
+#contact-support .ds-benefits dt{font-weight:650;color:#b8f3d8}
+#contact-support .ds-benefits div+div dt{color:#ffda8b}
+#contact-support .ds-benefits dd{margin:0;color:#dee2ea}
+
+/* 仅布局：控件对齐、文本换行和窄屏适配。 */
+.ds-internal-page #contact-support{min-width:0;margin:0;text-align:left;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#contact-support p{margin:8px 0 0;max-width:74ch;font-size:14px}
+#contact-support button{min-width:0;max-width:100%;min-height:40px;padding:8px 16px;font-size:14px;line-height:1.4;white-space:normal}
+#contact-support :is(.ds-top,.ds-help,.ds-support-head,.ds-plan-heading){display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+#contact-support .ds-top strong{line-height:1.4}
+#contact-support .ds-top i{font-size:18px}
+#contact-support .ds-badge{padding:4px 12px;font-size:13px;line-height:20px}
+#contact-support #sub-state{font-size:15px;line-height:1.55}
+#contact-support .ds-benefits{gap:8px;margin:16px 0 12px;padding:12px 14px}
+#contact-support .ds-benefits div{gap:16px}
+#contact-support .ds-benefits dd{min-width:0;text-wrap:pretty;overflow-wrap:anywhere}
+#contact-support .ds-billing-note{font-size:13px}
+#contact-support #billing-note{margin-top:4px}
+#contact-support #subscription-manager{margin-top:16px;padding:14px 16px}
+#contact-support #subscription-heading{font-size:16px;text-wrap:balance}
+#contact-support #cancel-renewal{margin-top:12px}
+#contact-support .ds-cancel-buttons{gap:8px;margin-top:12px}
+#contact-support .ds-plan-heading{margin:24px 0 12px}
+#contact-support .ds-plan-heading strong{font-size:18px;line-height:1.4}
+#contact-support .ds-plan-heading span{font-size:13px}
+#contact-support :is(#plan-options,#currency-options){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#contact-support #currency-picker .ds-plan-heading{margin:16px 0 8px}
+#contact-support #currency-heading{font-size:14px}
+#contact-support button.ds-plan{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;align-items:start;gap:4px;text-align:left;padding:12px;height:auto}
+#contact-support .ds-plan span{gap:8px}
+#contact-support .ds-plan b{font-size:24px;line-height:1.25}
+#contact-support .ds-plan small{font-size:13px;line-height:1.5}
+#contact-support button.ds-currency{padding-inline:8px;font-size:14px}
+#contact-support .ds-features{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:16px 0}
+#contact-support #plan-notice{padding:12px;font-size:14px}
+#contact-support details{margin:12px 0 0;padding:0}
+#contact-support details > summary{align-items:center;min-height:40px;gap:12px;margin:0;padding:8px 4px;font-size:14px;line-height:1.5}
+#contact-support details[open]:not(#manual-activation){max-height:clamp(180px,46dvh,420px);padding:0 12px 12px 0;overflow:auto;overscroll-behavior:contain}
+#contact-support details p{line-height:1.75}
+#contact-support details .ds-notice{margin-top:4px}
+#contact-support details .ds-terms-version{font-size:13px}
+#contact-support .ds-agree{align-items:flex-start;gap:12px;padding:8px 0;margin:4px 0 0;min-height:40px;font-size:14px}
+#contact-support .ds-agree input[type=checkbox]{margin:2px 0 0;width:18px;height:18px}
+#contact-support button.ds-primary{min-height:42px;margin-top:8px}
+#contact-support #payment-status{line-height:1.6}
+#contact-support #manual-activation{margin-top:16px;padding:0 12px}
+#contact-support #manual-activation[open]{padding-bottom:12px}
+#contact-support #manual-activation > summary{font-size:14px}
+#contact-support #manual-activation > p{margin-top:8px;font-size:13px;line-height:1.6}
+#contact-support label[for=manual-code]{margin:12px 0 4px;font-size:14px}
+#contact-support #manual-code{flex:1 1 240px;min-height:40px;margin:0;padding:8px 12px}
+#contact-support #manual-activation #manual-result{font-size:14px}
+#contact-support #pair-transfer{padding-top:16px}
+#contact-support #pair-transfer p{font-size:13px}
+#contact-support #pair-code{margin-top:12px;padding:8px 12px}
+#contact-support .ds-help{margin-top:16px;gap:8px;font-size:14px}
+#contact-support #support-open,#contact-support #support-close{gap:8px;padding:8px 12px;min-height:40px}
+#contact-support #support-dialog{width:min(352px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:16px;overscroll-behavior:contain}
+#contact-support .ds-support-head{font-size:18px;flex-wrap:nowrap}
+#contact-support #support-close{flex:none;width:40px;height:40px;padding:0;font-size:24px}
+#contact-support #support-qr{margin:16px auto}
+#contact-support #support-hint{margin:12px auto 0}
+#contact-support .ds-support-mail{margin-top:16px;font-size:13px}
+#contact-support [hidden]{display:none!important}
+@media (max-width:560px){
+ #contact-support #plan-options,#contact-support #plan-options:has([data-tier=recurring]){grid-template-columns:minmax(0,1fr)}
+ #contact-support button.ds-plan{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px 12px}
+ #contact-support .ds-plan span{justify-content:flex-start}
+ #contact-support .ds-plan span::after{order:-1}
+ #contact-support .ds-plan small{margin-left:22px}
+ #contact-support .ds-plan b{grid-row:1 / 3;grid-column:2;align-self:center;font-size:20px}
+ #contact-support .ds-benefits div{gap:12px}
+ #contact-support .ds-benefits dd{font-size:13px;line-height:1.65}
+}
+@media (max-width:460px){
+ #device-gate{padding:16px}
+ #contact-support .ds-top strong{font-size:18px}
+ #contact-support .ds-top i{font-size:16px}
+ #contact-support .ds-plan-heading{gap:4px 8px;margin-top:16px}
+ #contact-support button.ds-currency{padding-inline:4px;font-size:13px}
+ #contact-support .ds-features{grid-template-columns:minmax(0,1fr)}
+ #contact-support #manual-code{flex-basis:100%}
+ #contact-support #manual-reveal{width:100%}
+ #contact-support .ds-agree{gap:8px}
+}
+@media (max-width:360px){
+ #contact-support .ds-plan b{font-size:18px}
+ #contact-support .ds-help{font-size:13px}
+ #contact-support .ds-cancel-buttons button{flex:1 1 100%}
+}

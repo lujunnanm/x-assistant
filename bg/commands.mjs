@@ -9,9 +9,10 @@ import {commitPostCopies,getPostCopies,assertPostingReady,assertPostingCooldown}
 import {verifyFollowbackRoute,followbackWait,followbackTransaction,followbackReview} from './followback.mjs';
 import {replyClaim} from './replies.mjs';
 import {runtime} from './runtime.mjs';
+import {showCard} from './card.mjs';
 
 const WRITE_KINDS={posting:['post'],interaction:['reply'],notifications:['reply'],followback:['follow']};
-const PANEL_SECTIONS=['overview','library','following','logs','time-settings'];
+const PANEL_SECTIONS=['analytics','search','overview','library','logs','time-settings'];
 
 // 6.6：日志写明是谁停的（手动 / 安装更新前 / 授权未通过），方便事后查原因。
 export async function stopAll(why='手动'){
@@ -19,15 +20,18 @@ export async function stopAll(why='手动'){
  // Managed workers drain submitted receipts; legacy/unassigned tasks are stopped directly.
  const owned=new Set(Object.values(service.workers).map(worker=>worker.tabId));
  for(const key of Object.values(KEYS)){const state=await read(key);if(!owned.has(state?.owner))await write(key,stopState(state));}
- await log('应急停止全部模块（'+why+'）；已提交回执继续收尾，未知发送记录保留');
+ await log('已停止全部模块（'+why+'）；已提交回执继续收尾，未知发送记录保留');
  return {stopped:true};
 }
 
+const MODULE_LABELS={posting:'发帖',interaction:'互动',notifications:'回帖',followback:'回关'};
 async function serviceSet(msg){
- const current=await managed.get(),selected=msg.selected?.posting??current.selected.posting;
- if(selected&&(msg.enabled===true||msg.selected?.posting===true))await assertPostingReady();
- const result=await managed.set(msg);
- await log('灯神总开关 · '+(result.enabled?'已开启':'已关闭'));
+ const {module,on,account}=msg;
+ if(typeof module!=='string'||!Object.hasOwn(MODULE_LABELS,module)||typeof on!=='boolean'||'enabled' in msg||'selected' in msg)
+  throw fail('请刷新页面后使用单个模块开关');
+ if(module==='posting'&&on)await assertPostingReady();
+ const result=await managed.setModule(module,on,account);
+ await log(MODULE_LABELS[module]+'模块 · '+(on?'已开启':'已关闭'));
  return result;
 }
 
@@ -37,7 +41,7 @@ async function postCopiesStatus(msg,sender){
  if(!ACCOUNT.test(msg.account||''))throw fail('登录账号尚未就绪，请刷新诊断');
  const account=msg.account.toLowerCase();
  const observed=await chrome.scripting.executeScript({target:{tabId:sender.tab.id,frameIds:[0]},func:()=>{
-  const value=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href');
+  const read=globalThis.DengshenXRead,value=(read?read.profile():document.querySelector('a[data-testid="AppTabBar_Profile_Link"]'))?.getAttribute('href');
   return /^\/[A-Za-z0-9_]{1,15}$/.test(value||'')?value.toLowerCase():null;
  }});
  if(observed.length!==1||observed[0].result!==account||sender.documentId&&observed[0].documentId!==sender.documentId)
@@ -142,9 +146,9 @@ async function processed(msg,sender,documentId){
  return db;
 }
 
-async function openPanel(msg){
+async function openPanel(msg,{sender}){
  const section=PANEL_SECTIONS.includes(msg.section)?msg.section:'library';
- await chrome.tabs.create({url:chrome.runtime.getURL('panel.html')+'#'+section});
+ if(!await showCard(sender.tab.id,'panel',section))await chrome.tabs.create({url:chrome.runtime.getURL('panel.html')+'#'+section});
  return null;
 }
 
@@ -154,9 +158,9 @@ const legacyLibrary=()=>{throw fail('旧文案库已移除，请使用发帖文�
 // the generic rejection, exactly like an unknown command.
 export const COMMANDS={
  SERVICE_GET:{from:'any',run:()=>managed.get()},
- SERVICE_SET:{from:'any',run:serviceSet},
+ SERVICE_SET:{from:'page',run:serviceSet},
  SERVICE_REPAIR:{from:'any',run:msg=>managed.repair(msg.module)},
- SERVICE_REPLACE_WORKER:{from:'any',run:msg=>managed.replaceWorker(msg.module,{account:msg.account,token:msg.token})},
+ SERVICE_REPLACE_WORKER:{from:'any',run:msg=>managed.replaceWorker(msg.module,{account:msg.account,token:msg.token,keepReplyTab:msg.keepReplyTab===true,keepInteractionTab:msg.keepInteractionTab===true})},
  SERVICE_FOCUS:{from:'any',run:msg=>managed.focus(msg.module)},
  SERVICE_TRIAL_ONCE:{from:'panel',run:msg=>managed.trialStart(msg.account,msg.requestId,msg.issuedAt,msg.only)},
  POST_COPIES_STATUS:{from:'page',run:(msg,c)=>postCopiesStatus(msg,c.sender)},

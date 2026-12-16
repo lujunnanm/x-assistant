@@ -1,5 +1,6 @@
 // 运行规则：互动来源与筛选、各类时间间隔。这里的设置都不会启动任务。
 import '../time-policy.js';
+import {makeInterval} from './interval.mjs';
 import '../interaction-preferences.js';
 import {$,h,send,note,action,onLocalChange,bindSwitch} from './ui.js';
 
@@ -72,12 +73,12 @@ function bindTiming(){
  const status=$('time-status');let dirty=false,saved=timing.normalize();
  const render=config=>{
   const values=timing.normalize(config);saved=values;dirty=false;
-  $('time-fields').replaceChildren(...Object.entries(timing.fields).filter(([,field])=>!field.legacy).map(([name,field])=>
-   h('div',{class:'time-row'},h('label',{for:`time-${name}-min`},field.label),
-    (field.range?['min','max']:['min']).map(side=>{
-     const text=field.range?(side==='min'?'最短':'最长'):'时长';
-     return h('label',{class:'time-value'},text,h('input',{type:'number',required:true,min:field.floor,max:field.ceiling,step:1,id:`time-${name}-${side}`,value:values[name][side],'aria-label':`${field.label} ${text}（秒）`}));
-    }))));
+  $('time-fields').replaceChildren(...Object.entries(timing.fields).filter(([,field])=>!field.legacy).map(([name,field])=>{
+   if(field.range)return makeInterval(name,field,values[name]);
+   const id=`time-${name}-min`;
+   return h('div',{class:'time-row'},h('label',{for:id},field.label),
+    h('label',{class:'time-value'},h('input',{type:'number',required:true,min:field.floor,max:field.ceiling,step:1,id,value:values[name].min,'aria-label':field.label+'（秒）'}),'秒'));
+  }));
  };
  $('time-form').addEventListener('input',()=>{dirty=true;status.textContent='有未保存的时间设置';});
  $('time-form').onsubmit=action(async()=>{
@@ -88,9 +89,9 @@ function bindTiming(){
   }));
   render(await send('TIME_SAVE',{config:timing.normalize(config)}));status.textContent='已保存，下一次计时生效';
  },'timing');
- $('time-reset').onclick=()=>{render({});dirty=true;status.textContent='已填入默认值，点保存后生效';};
+ $('time-reset').onclick=()=>{render({...saved,...Object.fromEntries(Object.entries(timing.fields).filter(([,field])=>!field.legacy))});dirty=true;status.textContent='已填入默认值，点保存后生效';};
  onLocalChange([timing.KEY],changes=>{if(!dirty)render(changes[timing.KEY].newValue);});
- send('TIME_GET').then(config=>{if(!dirty)render(config);status.textContent='';}).catch(e=>{status.textContent=e.message;note(e.message,'error');});
+ send('TIME_GET').then(config=>{if(!dirty){render(config);status.textContent='';}$('time-form').inert=false;}).catch(e=>{status.textContent=e.message;note(e.message,'error');});
 }
 
 export function init(){bindSources();bindFilters();bindKeywords();bindTiming();}

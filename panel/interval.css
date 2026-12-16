@@ -1,0 +1,69 @@
+/* Two endpoints plus a draggable span. A short interval still leaves a
+   target between the two handles, even when the entered delays are equal. */
+.interval {
+  --rail:var(--ds-rim,linear-gradient(115deg,#a9a9a9,#727272 53%,#808080));
+  min-width:0; padding:11px 0 5px;
+  font-variant-numeric:tabular-nums;
+}
+.interval + .interval {border-top:1px solid var(--line)}
+.interval .interval-heading,.interval .interval-values,.interval .interval-edit {
+  display:flex;align-items:center;gap:6px
+}
+.interval .interval-heading {justify-content:space-between;flex-wrap:wrap}
+.interval h3 {margin:0;font-size:15px;font-weight:570}
+.interval .interval-values {color:var(--muted);font-size:13px;margin-left:auto;line-height:1.4}
+.interval .interval-values label {
+  margin:0;padding:5px 3px;border-radius:7px;cursor:text;
+  color:var(--ice);font-size:15px;line-height:22px;white-space:nowrap
+}
+.interval .interval-values strong {font-weight:580}
+.interval .interval-values label:hover {background:var(--inset)}
+.interval .interval-values.editing label,.interval .interval-values:not(.editing) .interval-edit {display:none}
+.interval .interval-edit input {
+  display:block;box-sizing:border-box;margin:0;min-height:32px;height:32px;width:77px;
+  background:var(--inset);border:1px solid var(--line);padding:3px 6px;
+  font-size:14px;text-align:right;color:var(--ink);
+}
+.interval .interval-edit input:invalid {border-color:var(--red)}
+.interval .interval-face {
+  position:relative;margin:2px 15px 0;height:42px;
+  --gap:52px;
+  --mid:clamp(calc(var(--gap) / 2),calc((var(--start) + var(--end)) / 2),calc(100% - var(--gap) / 2));
+  --a:min(var(--start),calc(var(--mid) - var(--gap) / 2));
+  --b:max(var(--end),calc(var(--mid) + var(--gap) / 2));
+  touch-action:none;user-select:none;cursor:pointer;
+}
+.interval-face::before,.interval-face [data-part=range]::before {
+  content:"";position:absolute;inset:50% 0 auto;transform:translateY(-50%);height:7px;
+  border-radius:99px;background:light-dark(#3636361a,#e1e1e128);
+  box-shadow:inset 0 1px 2px #1b1b1b1c,0 1px 0 light-dark(#ffffffae,#ffffff26)
+}
+.interval-face [data-part] {position:absolute;top:0;height:100%;cursor:grab;outline:none}
+.interval-face [data-part=range] {left:var(--a);right:calc(100% - var(--b));border-radius:9px}
+.interval-face [data-part=range]::before {
+  background:var(--rail);box-shadow:inset 0 1px 1px #ffffff75,0 1px 5px #7a7a7a47
+}
+.interval-face [data-part=min],.interval-face [data-part=max] {width:36px;transform:translateX(-50%)}
+.interval-face [data-part=min] {left:var(--a)}
+.interval-face [data-part=max] {left:var(--b)}
+.interval-face :is([data-part=min],[data-part=max])::before,
+.interval-face :is([data-part=min],[data-part=max])::after {
+  content:"";position:absolute;inset:7px 4px;border-radius:50%;
+  background:linear-gradient(140deg,light-dark(#ffffffed,#616161d9),light-dark(#f7f7f7cc,#2e2e2eca));
+  backdrop-filter:blur(8px);box-shadow:inset 0 2px 2px #fff8,0 2px 6px #27272732
+}
+.interval-face :is([data-part=min],[data-part=max])::after {
+  padding:1.5px;background:var(--rail);box-shadow:none;backdrop-filter:none;
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude
+}
+.interval-face [data-part]:focus-visible::before {outline:2px solid var(--ice);outline-offset:3px}
+.interval-face [data-part]:hover::before,.interval[data-drag=range] [data-part]::before,
+.interval[data-drag=min] [data-part=min]::before,.interval[data-drag=max] [data-part=max]::before {
+  box-shadow:inset 0 1px 1px #fffa,0 0 0 4px #8a8a8a21,0 2px 7px #6e6e6e47
+}
+.interval[data-drag] .interval-face,.interval[data-drag] [data-part] {cursor:grabbing}
+@media (max-width:480px){
+  .interval .interval-values {gap:3px}
+  .interval .interval-values label {font-size:14px}
+  .interval h3 {font-size:14px}
+}

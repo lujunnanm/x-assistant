@@ -1,102 +1,112 @@
-/* The compact X work console, with a gold master wordmark and four status keys. */
+/* The compact X work console, with a flame logo and four status keys. */
 #x-assistant-float {
-  --ink:#f2f3f6; --muted:#aeb3bf; --ice:#a9d9ff;
-  --shell:#1a1c21; --rule:#f0f5ff16; --key-size:44px; --key-stroke:1.5px;
-  --neutral:linear-gradient(160deg,#363940,#24262c 62%,#1c1e23);
+  --ink:#f3f3f3; --muted:#b3b3b3; --ice:#f6f6f6;
+  --shell:#1c1c1c; --rule:#f5f5f516; --key-size:44px; --key-stroke:1.5px;
+  --neutral:linear-gradient(160deg,#393939,#262626 62%,#1e1e1e);
   position:fixed; z-index:2147483646; right:16px; bottom:16px;
   width:204px; max-width:calc(100vw - 32px); max-height:calc(100dvh - 32px); overflow:auto;
-  padding:11px 11px 9px; box-sizing:border-box; border:1px solid #090a0d; border-radius:16px;
-  background:linear-gradient(150deg,#272a31,var(--shell) 58%,#16171b);
+  padding:11px 11px 9px; box-sizing:border-box; border:1px solid #0a0a0a; border-radius:16px;
+  background:linear-gradient(150deg,#2a2a2a,var(--shell) 58%,#171717);
   box-shadow:inset 0 1px #ffffff26,0 7px 24px #0007;
   font:14px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
   color:var(--ink); color-scheme:dark; text-align:left; isolation:isolate;
-  scrollbar-width:thin; scrollbar-color:#626669 #181919;
+  scrollbar-width:thin; scrollbar-color:#656565 #191919;
 }
 #x-assistant-float * { box-sizing:border-box; }
 #x-assistant-float [hidden] { display:none!important; }
-#x-assistant-float ::selection { background:var(--ice); color:#121819; }
+#x-assistant-float ::selection { background:var(--ice); color:#171717; }
 #x-assistant-float header { margin-bottom:9px; }
 #x-assistant-float button { font:inherit; cursor:pointer; color:var(--ink); }
 #x-assistant-float button:focus-visible { outline:2px solid var(--ice); outline-offset:2px; }
 #x-assistant-float button:disabled { cursor:default; }
-#x-assistant-float :where(.master-control>button) {
-  --master-rim:linear-gradient(150deg,#666b79,#353943 62%,#474c55);
-  border:var(--key-stroke) solid transparent;
-  background:var(--neutral) padding-box,var(--master-rim) border-box;
-  box-shadow:inset 0 1px #f7faff26,0 2px 5px #08090c7a;
-  transition:filter .15s ease-out,box-shadow .15s ease-out;
+/* Glass Beta — keep all widget selectors inside X's extension root. */
+#x-assistant-float .workspace-links>:not([data-a=settings]),#x-assistant-float .status,#x-assistant-float .state-lamp{display:none!important}
+#x-assistant-float[data-license][data-glass]{
+ --fg:#fafafa;--sub:#dadada;--accent:#fff;--hair:#fcfcfc26;--well:#1b1b1bee;--over:#ffffff1f;--alert:#fff;
+ --key-w:clamp(34px,calc((100vw - 100px) / 4),44px);
+ display:flex;align-items:center;justify-content:flex-start;overflow:visible;
+ box-sizing:border-box;isolation:isolate;direction:ltr;right:18px;bottom:18px;
+ width:78px;height:54px;max-width:none;max-height:none;min-height:0;padding:0 0 0 6px;
+ border:0;border-radius:16px;color-scheme:dark;color:var(--fg);
+ transition:width .21s cubic-bezier(.2,.82,.25,1);
 }
-#x-assistant-float :is(.master-control>button,.module-icon):hover:not(:disabled) { filter:brightness(1.16); }
-#x-assistant-float .master-control>button:active:not(:disabled),
-#x-assistant-float .module-icon:active:not(:disabled)::before { box-shadow:inset 0 2px 6px #0007; }
-#x-assistant-float .master-control { width:100%; }
-#x-assistant-float .master-control>button {
-  width:100%; height:var(--key-size); display:grid; place-items:center; padding:3px 8px; border-radius:9px; position:relative; isolation:isolate;
+#x-assistant-float[data-license][data-expanded=true]{width:calc(76px + 4 * var(--key-w))}
+#x-assistant-float[data-glass] :is(header,section){margin:0;padding:0;width:var(--key-w);height:44px;min-width:0;flex:none;position:relative;visibility:hidden;opacity:0;transition:opacity .1s}
+#x-assistant-float[data-glass] header{margin-right:13px;position:relative;display:block;inset:auto;z-index:auto}
+#x-assistant-float[data-expanded=true] :is(header,section){opacity:1;visibility:visible;transition:opacity .13s .055s,visibility 0s .08s}
+#x-assistant-float[data-glass] section:last-of-type::after{content:'';position:absolute;inset:11px -7px 11px auto;width:1px;background:var(--hair)}
+#x-assistant-float[data-glass] :is(.module-icon,.master-control>button,[data-a=settings]){
+ display:grid;place-items:center;position:relative;color:var(--sub);background:none;border:0;box-shadow:none;width:var(--key-w);height:44px;border-radius:12px;padding:0;margin:0;
 }
-#x-assistant-float .master-control .dengshen-wordmark {
-  --wordmark-width:70px;
-  filter:grayscale(1);
+#x-assistant-float .workspace-links{position:absolute;right:0;top:0;height:54px}
+#x-assistant-float[data-glass] [data-a=settings]{width:78px;height:54px;border-radius:12px}
+#x-assistant-float[data-glass][data-expanded=true] [data-a=settings]{width:61px}
+#x-assistant-float[data-glass] [data-a=settings] .ds-wordmark{display:block;position:relative;width:32px;height:32px;aspect-ratio:1}
+#x-assistant-float[data-glass] [data-a=settings]::before{content:'';width:7px;height:7px;border-radius:50%;background:#ffffff4a;position:absolute;left:10px}
+#x-assistant-float[data-service-enabled=true] [data-a=settings]::before{background:#439dff}
+#x-assistant-float:has(section[data-visual=waiting]) [data-a=settings]::before{background:#ffda2e}
+#x-assistant-float:is([data-console-fault=true],:has(section[data-visual=fault])) [data-a=settings]::before{background:#ff4349}
+#x-assistant-float[data-expanded=true] [data-a=settings]::before{display:none}
+#x-assistant-float[data-glass] button:focus-visible{outline-color:var(--accent)}
+#x-assistant-float .ds-hint,#x-assistant-float .master-control::after{
+ position:absolute;visibility:hidden;opacity:0;bottom:calc(100% + 9px);z-index:2;left:50%;transform:translateX(-50%);width:max-content;max-width:min(242px,65vw);padding:8px 12px;line-height:1.5;box-shadow:0 6px 20px #08080850,inset 0 0 0 1px #ffffff24;background:var(--well);backdrop-filter:blur(16px);color:var(--fg);border-radius:14px;font-size:13px;
+ transition:visibility 0s .14s,opacity .12s;
 }
-#x-assistant-float .master-control>button[aria-checked=true] {
-  --master-rim:linear-gradient(145deg,#ffdda0,#c59a53 48%,#85622d 76%,#d6b176);
-  box-shadow:inset 0 2px 6px #0007;
+#x-assistant-float .master-control::after{content:attr(data-hint);left:0;transform:none;pointer-events:none}
+#x-assistant-float .ds-hint{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;column-gap:8px}
+#x-assistant-float .ds-hint .ds-step{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+#x-assistant-float .ds-hint .countdown{white-space:nowrap}
+#x-assistant-float .ds-hint:before{content:'';height:13px;top:100%;position:absolute;left:0;right:0}
+#x-assistant-float section[data-module=posting] .ds-hint{left:0;transform:none}
+#x-assistant-float section[data-module=followback] .ds-hint{left:auto;right:-50px;transform:none}
+#x-assistant-float[data-expanded=true] section:is(:hover,:focus-within) .ds-hint,#x-assistant-float[data-expanded=true] header:is(:hover,:focus-within) .master-control::after{visibility:visible;opacity:1;transition-delay:.09s}
+#x-assistant-float .ds-hint .countdown{border:0;padding:1px 3px;min-width:24px;border-radius:8px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;background:transparent}
+#x-assistant-float[data-glass] section:is(:hover,:focus-within){z-index:5}
+#x-assistant-float[data-glass] .ds-hint :is(.countdown,.ds-recover):enabled{
+ background:var(--ds-lens);box-shadow:var(--ds-shine);border-radius:7px;padding:4px 8px;min-height:32px;
 }
-#x-assistant-float .master-control>button[aria-checked=true] .dengshen-wordmark { filter:none; }
-@media(prefers-reduced-motion:no-preference) {
-  #x-assistant-float .master-control>button[aria-checked=true]::before {
-    content:''; position:absolute; z-index:-1; inset:1px; border-radius:8px; pointer-events:none;
-    background:linear-gradient(112deg,transparent 42%,#ffcd672e 50%,transparent 58%) 100% 0/260% 100% no-repeat;
-    animation:dengshen-key-shine 5.6s ease-out infinite;
-  }
+#x-assistant-float .ds-hint .countdown:disabled{color:var(--sub)}
+#x-assistant-float .ds-hint .countdown:enabled:hover{background:var(--over);text-decoration:underline}
+#x-assistant-float[data-glass] .ds-hint .module-issue:not([hidden]){
+ clip-path:none;position:static;grid-column:1/-1;min-width:0;width:auto;height:auto;
+ max-height:30dvh;overflow:auto;overscroll-behavior:contain;
+ white-space:normal;overflow-wrap:anywhere;pointer-events:auto;font-size:13px;line-height:1.55;color:var(--alert);margin-top:4px
 }
-@keyframes dengshen-key-shine {
-  0%,24% { background-position:100% 0; }
-  60%,100% { background-position:0 0; }
+#x-assistant-float[data-glass] .ds-hint .module-issue[data-tone=note]{color:var(--sub)}
+#x-assistant-float[data-glass] .status{display:none!important}
+.x-assistant-selected{outline:2px solid #777!important;outline-offset:3px}
+@media(max-width:480px){#x-assistant-float[data-license][data-glass]{right:9px;bottom:70px}}
+@media(prefers-reduced-motion:reduce){#x-assistant-float,#x-assistant-float *{transition:none!important;animation:none!important}}
+
+/* One bar in the data card. The very same buttons remain usable when folded. */
+#dengshen-analytics-dock > #x-assistant-float[slot=controls][data-license]{
+ position:relative;inset:auto;z-index:1;width:100%;max-width:100%;height:49px;padding:0;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(57px,1.23fr);align-items:center;
+ border:0;border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;transition:none;
 }
-#x-assistant-float section {
-  --signal-icon:#b6bdca; --time-color:#adb4c0; --signal-rim:linear-gradient(150deg,#5b606c,#353943 62%,#474c55);
-  display:grid; grid-template-columns:var(--key-size) minmax(0,1fr); align-items:center; gap:10px;
-  min-height:55px; padding:5px 1px 5px 2px; border-top:1px solid var(--rule);
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] :is(header,section,.workspace-links){
+ position:relative;inset:auto;display:block;margin:0;width:100%;height:44px;visibility:visible;opacity:1;transition:none;
 }
-#x-assistant-float section[data-signal=running] {
-  --signal-icon:#91cbff; --time-color:#bfe4ff;
-  --signal-rim:linear-gradient(145deg,#95d4ff,#4389e9 48%,#264d87 76%,#73aaf3);
-  --signal-shadow:#2e79ef55;
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] .workspace-links{grid-column:5;grid-row:1}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] :is(.module-icon,.master-control>button,[data-a=settings]){
+ height:44px;width:100%;border-radius:12px;
 }
-#x-assistant-float section[data-signal=error] {
-  --signal-icon:#ffcf7c; --time-color:#ffe2a5;
-  --signal-rim:linear-gradient(145deg,#ffe3a2,#eaa047 48%,#9a4b21 76%,#e6a35e);
-  --signal-shadow:#ed8d2647;
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] :is(header,section:last-of-type)::after{right:0;pointer-events:none}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] [data-a=settings] .ds-wordmark{
+ position:static;width:min(32px,84%);height:auto;
 }
-#x-assistant-float section[data-signal=stalled] {
-  --signal-icon:#ff6881; --time-color:#ffc6cc;
-  --signal-rim:linear-gradient(145deg,#ff9eac,#ff4e6d 45%,#be263b 78%,#ff6c82);
-  --signal-shadow:#f1375254;
-}
-#x-assistant-float .module-icon {
-  display:grid; place-items:center; position:relative; isolation:isolate;
-  width:var(--key-size); height:var(--key-size); padding:0; border:0; background:none;
-  color:var(--signal-icon); transition:filter .15s ease-out;
-}
-/* The frame is inset while the entire accessible 44 px button remains clickable. */
-#x-assistant-float .module-icon::before {
-  content:''; position:absolute; z-index:-1; inset:3px; pointer-events:none;
-  box-sizing:border-box; border:var(--key-stroke) solid transparent; border-radius:9px;
-  background:linear-gradient(149deg,#32353b,#212328 62%,#202125) padding-box,var(--signal-rim) border-box;
-  box-shadow:inset 0 1px #fff2,inset 0 -1px #0008,0 2px 6px #08090c82,0 2px 7px var(--signal-shadow,transparent);
-}
-#x-assistant-float .module-icon svg { width:21px; height:21px; display:block; }
-#x-assistant-float .module-icon:disabled { opacity:.72; }
-#x-assistant-float .countdown {
-  width:100%; min-width:0; min-height:44px; padding:0 2px 0 0; border:0; background:none; box-shadow:none;
-  text-align:right; color:var(--time-color);
-}
-#x-assistant-float .countdown:hover:not(:disabled) { color:#fff; }
-#x-assistant-float .countdown span {
-  font:650 17px/1.2 ui-monospace,SFMono-Regular,monospace; font-variant-numeric:tabular-nums; white-space:nowrap;
-}
-#x-assistant-float .status { display:none!important; }
-#x-assistant-float .workspace-links { display:none!important; }
-.x-assistant-selected { outline:3px solid #8feeff!important; outline-offset:3px; }
-@media(max-width:470px) { #x-assistant-float { right:10px; bottom:10px; max-width:calc(100vw - 20px); max-height:calc(100dvh - 20px); } }
-@media(prefers-reduced-motion:reduce) { #x-assistant-float * { transition:none!important; animation:none!important; } }
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] [data-a=settings]::before{display:none}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] .ds-hint,
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] .master-control::after{max-width:min(206px,65vw);bottom:calc(100% + 5px)}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] section[data-module=posting] .ds-hint{left:0;right:auto;transform:none}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] section:is([data-module=interaction],[data-module=notifications]) .ds-hint{left:50%;right:auto;transform:translateX(-50%);max-width:min(174px,48vw)}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] section[data-module=followback] .ds-hint{right:-20px;left:auto;transform:none}
+
+#x-assistant-float[data-glass] header{display:none!important}
+#x-assistant-float[data-glass] .ds-recover{display:block;max-width:100%;margin-top:8px;border:0;background:none;color:var(--accent);font:inherit;white-space:normal;overflow-wrap:anywhere}
+#x-assistant-float[data-glass] .ds-recover:hover{text-decoration:underline}
+#x-assistant-float[data-glass] .ds-recover:disabled{color:var(--sub)}
+#x-assistant-float[data-glass] .ds-hint:has(.ds-recover:not([hidden])){pointer-events:auto}
+
+#x-assistant-float[data-glass] .ds-hint{padding:8px 12px;font-size:13px;color:white;font-weight:560;text-shadow:0 1px 2px #000b,0 1px 4px #0007}
+#x-assistant-float[data-glass] .ds-hint .countdown{color:white}

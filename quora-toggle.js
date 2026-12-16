@@ -5,9 +5,9 @@
  const title='读取并按默认语言改写 Quora 内容，只加入灯神文案库';
  let timer=null,closed=false;
  function show(entry,state,why=title){
-  const b=entry.button,value={ready:'+',busy:'···',saved:'✓',error:'!'}[state];
+  const b=entry.button,value={ready:'+',busy:'···',saved:'✓',error:'↻'}[state];
   if(b.textContent!==value)b.textContent=value;
-  b.disabled=state==='busy'||state==='saved';b.dataset.state=state;b.title=why;b.setAttribute('aria-label',why);
+  b.disabled=state==='busy'||state==='saved';b.dataset.state=state;b.title=why;b.setAttribute('aria-label',why);globalThis.XAssistantRuntime.memberUI?.describe(b,why);
  }
  async function refresh(items){
   for(let i=0;i<items.length;i+=100){
@@ -25,10 +25,11 @@
  async function collect(event,entry){
   if(!event.isTrusted||entry.busy||!entry.button.isConnected||entry.button.disabled)return;
   event.stopPropagation();event.preventDefault();
+  if(!await globalThis.XAssistantRuntime.memberUI?.allow(event,entry.button))return;
   entry.busy=true;entry.seq++;show(entry,'busy','正在读取 Quora 正文和媒体附件');
   try{
    const row=await expand(entry.row);
-   const result=await runtime.call({kind:'QUORA_REWRITE_ADD',post:read(row)});
+   const result=await runtime.memberUI.collect('QUORA_REWRITE_ADD',read(row));
    const detail=[result.mediaCount?'已保存 '+result.mediaCount+' 个附件':null,
     result.omittedImages?'受 4 个附件上限影响，未保存 '+result.omittedImages+' 张配图':null,
     result.mixedMedia?'已保留混合媒体，自动发帖前需拆分':null].filter(Boolean);
@@ -40,7 +41,9 @@
   timer=null;if(closed)return;
   const added=[],seen=new Set();
   for(const row of find()){
-   const anchor=row.anchor;
+   // Vote and question anchors can be nested inside a site button/link.
+   const wrapper=row.anchor.parentElement?.closest('a,button,[role="button"]');
+   const anchor=wrapper&&wrapper!==row.card&&row.card.contains(wrapper)?wrapper:row.anchor;
    // One target per insertion point; independent question and answer actions
    // have different anchors even inside the same visible card.
    if(seen.has(anchor))continue;seen.add(anchor);

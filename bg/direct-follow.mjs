@@ -35,7 +35,7 @@ const validRoute=(url,source)=>{
  catch{return false;}
 };
 
-export async function directFollow(msg,sender){
+export async function directFollow(msg,sender,checkPayment){
  if(!isPage(sender)||!sender.documentId||!/^\d{1,20}$/.test(msg.postId||'')||!LIMITED_HANDLE.test(msg.author||''))throw fail('即时关注来源或目标无效');
  const owner=sender.tab.id,documentId=await workspace(msg,sender),auth={owner,documentId,runId:msg.runId};
  const state=await read(KEYS.interaction);assertRunOwner(state,auth);
@@ -47,6 +47,7 @@ export async function directFollow(msg,sender){
  const binding={...auth,module:'interaction',kind:'follow',account};
  let permit=null,prepared=false,inFlight=false,attempted=false,acknowledged=false,targetId=null,requestedPriority=false;
  const eligible=async()=>{
+  checkPayment?.();
   const [run,config,service]=await Promise.all([read(KEYS.interaction),read(K.AUTO_FOLLOW),managed.get()]);
   if(config===false||service.trial||!run?.active||run.owner!==owner||run.runId!==auth.runId||run.documentId!==documentId||
      run.account!==account||['submitting','unknown'].includes(run.phase))return false;
@@ -111,7 +112,9 @@ export async function directFollow(msg,sender){
   }
   if(await reserved(targetId))return result('skipped_followback_ledger');
   if(!await eligible())return cancelled;
-  await writeRow('in_flight');inFlight=true;attempted=true;
+  await writeRow('in_flight');inFlight=true;
+  checkPayment?.();
+  attempted=true;
   const clicked=await page('click',{...permit,targetId,documentId});
   if(clicked?.clicked===false)attempted=false;
   // Publish the shared wait immediately after the click, before reading the receipt.

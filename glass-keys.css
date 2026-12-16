@@ -1,0 +1,302 @@
+/* Clear toolbar keys: high-contrast gradients live in the strokes only. */
+/* Share the key palette across the dock shadow root and panel, not module state. */
+:is(#x-assistant-float[data-glass],#dengshen-analytics-dock,body.settings-panel,body.ds-internal-page){
+ --ds-blue-a:#8ceaff;--ds-blue-b:#22c0ff;--ds-blue-c:#1874ff;--ds-blue-d:#4fb7ff;
+ /* Keep the glass hollow: strengthen the edge without tinting the surface. */
+ --ds-static-rim:
+  radial-gradient(ellipse 31% 4px at 51% 0,#fff 5%,#ffffffce 38%,transparent),
+  radial-gradient(ellipse 48px 38px at 98% 98%,#fc75ff,transparent 90%),
+  radial-gradient(ellipse 19px 80% at 100% 58%,#629dffef,transparent),
+  radial-gradient(ellipse 75% 8px at 85% 100%,#845bffdf,transparent),
+  linear-gradient(110deg,#7ecaffc2,#ffffff42 51%,#d2c9ff63);
+ --ds-yellow-a:#fff799;--ds-yellow-b:#ffda15;--ds-yellow-c:#ff9900;--ds-yellow-d:#ffed57;
+ --ds-red-a:#ffb1aa;--ds-red-b:#ff374f;--ds-red-c:#ef002b;--ds-red-d:#ff7183;
+}
+#x-assistant-float[data-glass]{
+ /* One rim for the five keys, regardless of status or dock orientation. */
+ --ds-key-rim:1.2px;--ds-glyph-ink:2;--ds-glyph-shadow:2.4
+}
+:is(#x-assistant-float[data-glass],body.settings-panel #module-cards) [data-module]{
+ --ds-stroke-a:#fff;--ds-stroke-b:#e6e6e6;--ds-stroke-c:#a8a8a8;--ds-stroke-d:#f8f8f8;
+ --ds-etch:#0d142029;--ds-key-light:1.12;
+}
+/* Preserve the blue / yellow / red meanings. Saturated rims stay visible
+   against middle gray glass; the face remains see-through with no halo. */
+:is(#x-assistant-float[data-glass],body.settings-panel #module-cards) [data-visual=working]{
+ --ds-stroke-a:var(--ds-blue-a);--ds-stroke-b:var(--ds-blue-b);--ds-stroke-c:var(--ds-blue-c);--ds-stroke-d:var(--ds-blue-d);
+ --lens-rim:linear-gradient(145deg,#52deff,#139bff 45%,#0049ee 78%,#26a6ff);--key-label:#9de5ff;
+}
+:is(#x-assistant-float[data-glass],body.settings-panel #module-cards) [data-visual=waiting]{
+ --ds-stroke-a:var(--ds-yellow-a);--ds-stroke-b:var(--ds-yellow-b);--ds-stroke-c:var(--ds-yellow-c);--ds-stroke-d:var(--ds-yellow-d);
+ --lens-rim:linear-gradient(145deg,#fff18b,#ffca00 45%,#ee8700 78%,#ffdc34);--key-label:#ffe883;
+}
+:is(#x-assistant-float[data-glass],body.settings-panel #module-cards) [data-visual=fault]{
+ --ds-stroke-a:var(--ds-red-a);--ds-stroke-b:var(--ds-red-b);--ds-stroke-c:var(--ds-red-c);--ds-stroke-d:var(--ds-red-d);
+ --lens-rim:linear-gradient(145deg,#ffa39c,#ff2847 45%,#d5002d 78%,#ff5669);--key-label:#ff9bab;
+}
+body.settings-panel #module-cards [data-module] .module-key{
+ --lens-face:
+   radial-gradient(ellipse 32% 11% at 50% 0,#ffffff3b,transparent),
+   linear-gradient(145deg,#363636ad,#121212b5 64%,#202020a8);
+ --lens-shadow:inset 0 1px 2px #ffffff15,inset 0 -2px 3px #0002,0 1px 2px #0003;
+}
+#x-assistant-float[data-glass] .ds-lens{
+ --lens-face:transparent;--lens-shadow:none;backdrop-filter:brightness(.66)
+}
+:is(#x-assistant-float[data-glass],body.settings-panel #module-cards) [data-visual=idle] :is(.ds-lens,.module-key){
+ /* White strokes cannot get brighter; lift the idle rim's opacity instead. */
+ --lens-rim:linear-gradient(140deg,#fffffff0,#ffffff73 54%,#ffffffad);
+}
+#x-assistant-float[data-glass] .ds-lens,body.settings-panel #module-cards [data-module] .module-key{
+ display:grid;place-items:center;position:relative;isolation:isolate;pointer-events:none;
+ width:34px;max-width:89%;height:auto;aspect-ratio:1;flex:none;border:none;border-radius:10px;
+ color:var(--ds-stroke-b);background:var(--lens-face);box-shadow:var(--lens-shadow);
+ transition:box-shadow .18s,transform .15s
+}
+#x-assistant-float[data-glass] .ds-lens::before,body.settings-panel #module-cards [data-module] .module-key::before{
+ content:'';position:absolute;inset:0;padding:var(--ds-key-rim,1.95px);pointer-events:none;border-radius:inherit;
+ filter:brightness(var(--ds-key-light));
+ background:var(--lens-rim);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+}
+body.settings-panel #module-cards .module-key svg,#x-assistant-float[data-glass] .ds-lens svg{
+ display:block;width:62%;height:auto;aspect-ratio:1;fill:none;background:none;overflow:visible;
+ filter:brightness(var(--ds-key-light));
+}
+body.settings-panel #module-cards [data-visual=idle] .module-key::before{padding:1.8px}
+#x-assistant-float[data-glass] button:hover .ds-lens,body.settings-panel #module-cards .module-name:hover .module-key{
+ transform:translateY(-1px)
+}
+#x-assistant-float[data-glass] button:active .ds-lens,body.settings-panel #module-cards .module-name:active .module-key{
+ transform:translateY(1px) scale(.975)
+}
+#x-assistant-float[data-glass] [data-visual] .ds-hint .countdown,
+#x-assistant-float[data-glass] [data-visual=fault] .module-issue,
+body.settings-panel #module-cards [data-visual] :is(.lamp,.module-warning){
+ color:var(--key-label,var(--muted));text-shadow:none
+}
+body.settings-panel #module-cards [data-visual] .lamp::before{box-shadow:none}
+body.settings-panel #module-cards [data-visual] .lamp:not(.countdown)::before{background:currentColor}
+/* A champagne edge distinguishes the console from the four status keys. */
+#x-assistant-float[data-glass] [data-a=settings]{
+ --ds-sign-edge:linear-gradient(135deg,#fff8d1 2%,#ffdd91e8 32%,#e5a446c9 55%,#ffd176f5 84%,#fff5c2);
+ --ds-sign-well:linear-gradient(145deg,#34230d1a,#19130945 62%,#43250633);
+ border:none;background:transparent;box-shadow:none
+}
+#x-assistant-float[data-glass] [data-a=settings]::after{
+ content:'';position:absolute;inset:50% 3px auto;height:34px;transform:translateY(-50%);
+ box-sizing:border-box;border-radius:10px;padding:var(--ds-key-rim,1.2px);pointer-events:none;
+ background:var(--ds-sign-edge);
+ mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude
+}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls][data-glass] [data-a=settings]::before{
+ content:'';position:absolute;display:block;pointer-events:none;
+ inset:50% auto auto 50%;width:calc(100% - 6px);height:34px;transform:translate(-50%,-50%);
+ border-radius:10px;background:var(--ds-sign-well);backdrop-filter:brightness(.83)
+}
+#x-assistant-float[data-glass] [data-a=settings]:is(:hover,:focus-visible){
+ --ds-sign-edge:linear-gradient(135deg,#fffef5,#ffe6a6 32%,#ffbd51 58%,#fff8d9 92%);
+ --ds-sign-well:linear-gradient(140deg,#fff0ba1f,#3925094d)
+}
+#x-assistant-float[data-glass]:not([slot=controls]):not([data-expanded=true]) [data-a=settings]::after{
+ inset:0;height:auto;transform:none;border-radius:16px
+}
+#x-assistant-float[data-glass] [data-a=settings] .ds-wordmark{
+ display:block;z-index:2;pointer-events:none
+}
+#x-assistant-float[data-glass] .ds-wordmark img{
+ display:block;width:100%;height:100%;object-fit:contain
+}
+#x-assistant-float[data-glass] [data-a=settings]:active{transform:translateY(1px) scale(.97)}
+#x-assistant-float[data-license].drag-handle,
+#x-assistant-float[data-license].drag-handle :is(.module-icon,[data-a=settings]){
+ touch-action:none;user-select:none;-webkit-user-drag:none
+}
+#x-assistant-float[data-license].drag-handle{cursor:grab}
+:is(#dengshen-analytics-dock[data-dragging] > #x-assistant-float,#x-assistant-float[data-dragging]) :is(.module-icon,[data-a=settings]){
+ cursor:grabbing;transform:none
+}
+:is(#dengshen-analytics-dock[data-dragging] > #x-assistant-float,#x-assistant-float[data-dragging]) .ds-hint{visibility:hidden!important;opacity:0!important;transition:none!important}
+#x-assistant-float[data-grabbed]:not([slot=controls]){transition:none}
+#x-assistant-float[data-glass]:not([slot=controls]) .workspace-links{
+ display:grid;place-items:center;margin:0;padding:0;border:0
+}
+#x-assistant-float[data-glass]:not([slot=controls]) [data-a=settings]{
+ width:78px;height:100%
+}
+#x-assistant-float[data-glass]:not([slot=controls])[data-expanded=true] [data-a=settings]{
+ width:61px
+}
+#x-assistant-float[data-glass]:not([slot=controls])[data-expanded=true] .ds-wordmark{
+ position:static;inset:auto;margin:0
+}
+#x-assistant-float[data-glass]:not([slot=controls],[data-vertical])[data-side=left] .workspace-links{left:0;right:auto}
+#x-assistant-float[data-glass]:not([slot=controls],[data-vertical])[data-side=left][data-expanded=true]{padding-left:70px}
+#x-assistant-float[data-glass]:not([slot=controls],[data-vertical])[data-side=left][data-expanded=true] .workspace-links{left:6px}
+#x-assistant-float[data-glass]:not([slot=controls],[data-vertical])[data-side=left] section:last-of-type::after{display:none}
+#x-assistant-float[data-glass]:not([slot=controls],[data-vertical])[data-side=left] section[data-module=posting]::after{
+ content:'';position:absolute;inset:11px auto 11px -5px;width:1px;background:var(--hair);pointer-events:none
+}
+#x-assistant-float[data-glass]:not([slot=controls])[data-hints-below] .ds-hint{bottom:auto;top:calc(100% + 5px)}
+#x-assistant-float[data-glass]:not([slot=controls])[data-hints-below] .ds-hint::before{top:auto;bottom:100%}
+@media(prefers-reduced-motion:reduce){
+ #x-assistant-float[data-glass] .ds-lens,body.settings-panel #module-cards .module-key{transition:none}
+}
+#x-assistant-float[data-glass][data-license]:not([slot=controls]){
+ background:radial-gradient(ellipse 26% 18% at 50% 0,#ffffff13,transparent),linear-gradient(142deg,rgba(42,42,42,var(--ds-tint,.14)),rgba(17,17,17,var(--ds-tint,.14)));
+ border:0;box-shadow:inset 0 2px 9px -5px #ffffff23,0 9px 25px -7px #0005,0 2px 6px #0002;
+ backdrop-filter:var(--ds-lens-map,) blur(var(--ds-blur,2px)) brightness(var(--ds-on-light,.63))
+}
+#x-assistant-float[data-glass][data-license][data-skin=dark]:not([slot=controls]){
+ backdrop-filter:var(--ds-lens-map,) blur(var(--ds-blur,2px)) brightness(var(--ds-on-dark,.90))
+}
+#dengshen-analytics-dock[data-hints-below] > #x-assistant-float[slot=controls] .ds-hint,
+#dengshen-analytics-dock[data-hints-below] > #x-assistant-float[slot=controls] .master-control::after{bottom:auto;top:calc(100% + 5px)}
+#dengshen-analytics-dock[data-hints-below] > #x-assistant-float[slot=controls] .ds-hint::before{top:auto;bottom:100%}
+
+/* One square size for all five keys. Keep the larger click targets and the
+   standalone mark (which also carries the speed) independent. */
+#dengshen-analytics-dock > #x-assistant-float[data-glass][slot=controls]{
+ --key-size:36px;grid-template-columns:repeat(5,minmax(0,1fr))
+}
+#dengshen-analytics-dock[data-folded=true]:not([data-vertical]) > #x-assistant-float[slot=controls]{height:44px}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls] .ds-lens{
+ width:var(--key-size);height:var(--key-size);max-width:none
+}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls][data-glass] [data-a=settings]::before,
+#dengshen-analytics-dock > #x-assistant-float[slot=controls][data-glass] [data-a=settings]::after{
+ inset-inline:50% auto;transform:translate(-50%,-50%);width:var(--key-size);height:var(--key-size)
+}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls][data-glass] [data-a=settings] .ds-wordmark{
+ width:calc(var(--key-size) - 4px);height:calc(var(--key-size) - 4px)
+}
+#dengshen-analytics-dock > #x-assistant-float[slot=controls][data-glass] section:last-of-type::after{display:none}
+@media(max-width:280px){
+ #dengshen-analytics-dock:not([data-vertical]) > #x-assistant-float[data-glass][slot=controls]{
+  --key-size:clamp(24px,calc(20vw - 17px),36px)
+ }
+}
+#x-assistant-float[data-glass][data-license][data-vertical]:not([slot=controls]){
+ flex-direction:column;width:78px;transition:none;padding:0
+}
+#x-assistant-float[data-glass][data-license][data-vertical][data-expanded=true]{
+ height:232px;padding:50px 0 6px
+}
+#x-assistant-float[data-glass][data-license][data-vertical][data-expanded=true][data-grow-up]{
+ padding:6px 0 50px
+}
+#x-assistant-float[data-glass][data-vertical][data-expanded=true] .workspace-links{
+ left:0;right:0;height:50px
+}
+#x-assistant-float[data-glass][data-vertical][data-grow-up] .workspace-links{bottom:0;top:auto}
+#x-assistant-float[data-glass][data-vertical] section:last-of-type::after{display:none}
+#dengshen-analytics-dock[data-vertical] > #x-assistant-float[slot=controls]{
+ display:flex;flex-direction:column;height:auto
+}
+#dengshen-analytics-dock[data-vertical] > #x-assistant-float[slot=controls] .workspace-links{
+ order:1;margin-top:0
+}
+/* Keep hints on the page-facing side, with a hover bridge to their actions. */
+:is(#dengshen-analytics-dock[data-vertical] > #x-assistant-float[slot=controls],#x-assistant-float[data-vertical])
+ section[data-module] .ds-hint{
+ left:calc(100% + 14px);right:auto;top:50%;bottom:auto;transform:translateY(-50%);
+ max-width:min(238px,calc(100vw - 120px))
+}
+:is(#dengshen-analytics-dock[data-vertical][data-side=right] > #x-assistant-float[slot=controls],#x-assistant-float[data-vertical][data-side=right])
+ section[data-module] .ds-hint{left:auto;right:calc(100% + 14px)}
+:is(#dengshen-analytics-dock[data-vertical] > #x-assistant-float[slot=controls],#x-assistant-float[data-vertical])
+ section[data-module] .ds-hint::before{inset:0 -17px;height:auto;z-index:-1}
+
+/* Standalone: fit the rate beneath the gold mark without changing the hit area. */
+#x-assistant-float[data-glass]:not([slot=controls]) [data-a=settings]:has(>.ds-compact-rate){
+ grid-template-rows:23px 14px;align-content:center;gap:1px
+}
+#x-assistant-float[data-glass][data-license]:not([slot=controls]) [data-a=settings]:has(>.ds-compact-rate) .ds-wordmark{
+ position:static;inset:auto;width:24px;height:24px;margin:0
+}
+#x-assistant-float[data-glass]:not([slot=controls]) [data-a=settings]>.ds-compact-rate{
+ display:block;position:relative;width:100%;text-align:center;z-index:2
+}
+#x-assistant-float[data-glass][data-expanded=true]:not([slot=controls]) [data-a=settings]:has(>.ds-compact-rate)::after{
+ height:44px;inset-inline:1px
+}
+#x-assistant-float[data-glass]:not([slot=controls]):not([data-expanded=true]) [data-a=settings]:has(>.ds-compact-rate)::before{
+ top:16px;left:8px
+}
+/* Keep the small status indicator for active or faulted services only. */
+#x-assistant-float[data-glass]:not([slot=controls],[data-service-enabled=true],[data-console-fault=true]):not(:has(section:is([data-visual=waiting],[data-visual=fault],[data-visual=working]))) [data-a=settings]::before{
+ display:none
+}
+
+/* 6.28: magnify only the optical caps. Click targets and drag anchors
+   never move, and the status gradients always belong to the real state. */
+#x-assistant-float[data-glass] .ds-lens{
+ --lens-face:linear-gradient(158deg,#ffffff14,#fff0 50%,#ffffff09);
+ --lens-shadow:inset 0 1px 1px #ffffff1a,0 2px 4px -2px #0003;
+}
+#x-assistant-float[data-glass] .ds-hint{
+ background:linear-gradient(140deg,#24262bdf,#101115d9);border-radius:11px;
+ font-size:12px;padding:7px 10px;text-shadow:0 1px 2px #0005
+}
+#x-assistant-float[data-glass] .workspace-links::before{
+ content:"控制台";position:absolute;right:0;bottom:calc(100% + 5px);
+ width:max-content;border-radius:10px;padding:6px 10px;
+ color:#ffe5ac;background:#191919ea;line-height:1.5;font-size:12px;box-shadow:inset 0 1px 1px #fff3,0 2px 6px #0002;
+ visibility:hidden;opacity:0;pointer-events:none
+}
+#dengshen-analytics-dock[data-vertical][data-side=right] #x-assistant-float .workspace-links::before{
+ bottom:50%;transform:translateY(50%);right:calc(100% + 14px)
+}
+#dengshen-analytics-dock[data-vertical][data-side=left] #x-assistant-float .workspace-links::before{
+ bottom:50%;transform:translateY(50%);right:auto;left:calc(100% + 14px)
+}
+#dengshen-analytics-dock:not([data-vertical])[data-hints-below] #x-assistant-float .workspace-links::before{
+ top:calc(100% + 5px);bottom:auto
+}
+#dengshen-analytics-dock:not([data-grabbed]) #x-assistant-float .workspace-links:has([data-a=settings]:is(:hover,:focus-visible))::before{
+ visibility:visible;opacity:1
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+ #x-assistant-float[data-glass][data-license]{--lift-x:0px;--lift-y:-2px;--boost:1.06}
+ #dengshen-analytics-dock[data-folded=true] #x-assistant-float[data-glass]{--boost:1.05}
+ #dengshen-analytics-dock[data-vertical] #x-assistant-float[data-glass]{--lift-x:2px;--lift-y:0px}
+ #dengshen-analytics-dock[data-vertical][data-side=right] #x-assistant-float[data-glass]{--lift-x:-2px}
+ #dengshen-analytics-dock[data-hints-below]:not([data-vertical]) #x-assistant-float[data-glass]{--lift-y:2px}
+ #x-assistant-float[data-glass] :is(.ds-lens,.ds-wordmark),
+ #x-assistant-float[slot=controls][data-glass] [data-a=settings]::before,
+ #x-assistant-float[slot=controls][data-glass] [data-a=settings]::after{
+  transition:scale 155ms cubic-bezier(.2,.8,.24,1),translate 155ms cubic-bezier(.2,.8,.24,1),box-shadow .16s;
+  scale:var(--ds-zoom,1);translate:var(--ds-x,0px) var(--ds-y,0px)
+ }
+ #x-assistant-float[data-glass] button:is(:hover,:active) .ds-lens, #x-assistant-float[data-glass] [data-a=settings]:active{transform:none}
+ #x-assistant-float[data-glass] :is(section,.workspace-links):has(+ section .module-icon:is(:hover,:focus-visible)),
+ #x-assistant-float[data-glass] section:has(.module-icon:is(:hover,:focus-visible)) + section,
+ #x-assistant-float[data-glass]:has([data-a=settings]:is(:hover,:focus-visible)) section:last-of-type,
+ #x-assistant-float[data-glass]:has(section:last-of-type .module-icon:is(:hover,:focus-visible)) .workspace-links{
+  --ds-zoom:1.012;--ds-x:calc(var(--lift-x)*.34);--ds-y:calc(var(--lift-y)*.34)
+ }
+ #x-assistant-float[data-glass][data-license] :is(.module-icon,[data-a=settings]):is(:hover,:focus-visible){
+  --ds-zoom:var(--boost);--ds-x:var(--lift-x);--ds-y:var(--lift-y)
+ }
+ #x-assistant-float[data-glass]:not([slot=controls]) [data-a=settings]:is(:hover,:focus-visible){
+  --ds-zoom:1.045;--ds-x:0px;--ds-y:0px
+ }
+ #x-assistant-float[data-glass][data-license] :is(.module-icon,[data-a=settings]):active{
+  --ds-zoom:.975;--ds-x:0px;--ds-y:0px
+ }
+ #dengshen-analytics-dock[data-grabbed] #x-assistant-float button,
+ #x-assistant-float[data-glass][data-grabbed] button{--ds-zoom:1!important;--ds-x:0px!important;--ds-y:0px!important}
+ @media(max-width:340px){#x-assistant-float[data-glass][data-license]{--boost:1.04}}
+}
+/* Clear the background typography while the native modal owns focus. */
+html:has(>#dengshen-glass-card) :is(#dengshen-analytics-dock,#x-assistant-float:not([slot=controls])){
+ opacity:0!important;pointer-events:none!important
+}
+
+/* The integrated toolbar uses the dock's edge, never a second one. */
+@media(forced-colors:none){
+ #x-assistant-float[data-glass][data-license]:not([slot=controls])::after{
+  content:"";position:absolute;pointer-events:none;inset:0;z-index:2;border-radius:inherit;
+  padding:1.6px;background:var(--ds-static-rim);opacity:1;
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+ }
+}

@@ -5,10 +5,10 @@ import {prepareWorkerRepair} from '../worker-repair.mjs';
 import {KEYS} from '../state.mjs';
 import {K,read,write} from './context.mjs';
 import {getEligiblePostingRows} from './copies.mjs';
-import {retireMissingRun,expireFollowbackReview,expireInteractionReview} from './ledgers.mjs';
+import {retireMissingRun,expireFollowbackReview,expireInteractionReview,quarantineStoppedMention} from './ledgers.mjs';
 
 export const managed=createManagedService({
- read,write,tabs:chrome.tabs,alarms:chrome.alarms,runtimeFor:module=>read(KEYS[module]),retireMissingRun,prepareWorkerRepair,expireFollowbackReview,expireInteractionReview,
+ read,write,tabs:chrome.tabs,alarms:chrome.alarms,runtimeFor:module=>read(KEYS[module]),retireMissingRun,prepareWorkerRepair,expireFollowbackReview,expireInteractionReview,quarantineStoppedMention,
  beforeWorkerRestart:async(tab,account,{module})=>{
   let snapshot={at:Date.now(),module,account,tabId:tab.id,url:tab.url};
   try{

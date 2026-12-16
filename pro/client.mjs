@@ -1,80 +1,92 @@
 import {browserIdentity,signChallenge} from './browser-identity.mjs';
-const CARD=/^DB-[A-F0-9]{32}$/;
+import {PAY_HOSTS,skuFor,expectedPlan,expectedCatalog,planFor} from './environment.mjs';
+// Only canonical, live Waffo checkout sessions; never replay an external product link.
+export const payUrlOk=(url,hosts=PAY_HOSTS)=>url instanceof URL&&url.protocol==='https:'&&!url.username&&!url.password&&
+ !url.href.includes('#')&&!url.port&&PAY_HOSTS.includes(url.hostname)&&hosts.includes(url.hostname);
+const checkoutPath=/^\/(?:[\w.%-]+\/)*checkout\/cs_[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const known=new Set(['active','unbound','other_install','expired','suspended','revoked']);
 export const reason=code=>Object.assign(new Error(code),{code});
 
-export function createProClient({base,fetchFn=fetch,identity=browserIdentity,sign=signChallenge,now=Date.now}){
+export function createProClient({base,fetchFn=fetch,identity=browserIdentity,sign=signChallenge,now=Date.now,payHosts=PAY_HOSTS}){
  async function api(path,body){
   let response,data;
   try{
    response=await fetchFn(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
-    signal:AbortSignal.timeout(8_000),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+    signal:AbortSignal.timeout(path==='/pay/checkout/extension-start'?19000:10000),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    data=await response.json();
   }catch{throw reason('LICENSE_NETWORK');}
   if(!response.ok)throw reason(typeof data?.error==='string'?data.error:'LICENSE_NETWORK');
   return data;
  }
- async function deviceProof(action,code){
+ async function deviceProof(action,plan){
   const {publicKey,installId,privateKey}=await identity();
-  const {challenge}=await api('/v1/browser/challenge',{action,publicKey,installId,...(action==='activate'?{code}:{})});
+  const {challenge}=await api('/v1/browser/challenge',{action,publicKey,installId,...(plan?{plan}:{})});
   if(typeof challenge!=='string'||challenge.length>1400||!/^[-_A-Za-z0-9]+\.[-_A-Za-z0-9]{43}$/.test(challenge))throw reason('LICENSE_RESPONSE');
   const signature=await sign(privateKey,challenge);
   return {publicKey,challenge,signature};
  }
- async function verify(action,rawCode){
-  const code=typeof rawCode==='string'?rawCode.trim().toUpperCase():'';
-  if(action==='activate'&&!CARD.test(code))throw reason('INVALID_CARD');
-  if(!['status','activate'].includes(action))throw reason('INVALID_ACTION');
-  const proof=await deviceProof(action,code);
-  const {status,expiresAt,features,token,tokenExp,code:serverCard}=await api('/v1/browser/prove',proof);
+ async function verify(action){
+  if(action!=='status')throw reason('INVALID_ACTION');
+  const proof=await deviceProof(action);
+  const {status,expiresAt,features,token,tokenExp,refunded,subscription}=await api('/v1/browser/prove',proof);
   if(!known.has(status)||(expiresAt!==null&&!Number.isSafeInteger(expiresAt))||!Array.isArray(features))throw reason('LICENSE_RESPONSE');
   if(status==='active'&&(expiresAt===null||expiresAt<=now()||!features.includes('pro')))throw reason('LICENSE_RESPONSE');
   const hasToken=typeof token==='string'&&token.length<=1024&&/^[-_A-Za-z0-9]+(\.[-_A-Za-z0-9]+){2}$/.test(token)&&Number.isSafeInteger(tokenExp);
   const result=hasToken?{status,expiresAt,token,tokenExp}:{status,expiresAt};
-  return CARD.test(serverCard)?{...result,card:serverCard}:result;
+  if(subscription!=null||(refunded===true&&status!=='expired'))throw reason('LICENSE_RESPONSE');
+  if(refunded===true)result.refunded=true;
+  return result;
  }
  async function listPlans(){
   let response,data;
   try{
-   response=await fetchFn(base+'/pay/plans',{signal:AbortSignal.timeout(8_000),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   response=await fetchFn(base+'/pay/plans?channel=waffo',{signal:AbortSignal.timeout(8_000),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    data=await response.json();
   }catch{throw reason('LICENSE_NETWORK');}
   const plans=data?.plans;
-  if(!response.ok||!Array.isArray(plans)||!plans.length||plans.length>12)throw reason('PLANS_UNAVAILABLE');
-  const parsed=plans.map(plan=>{
-   let url;
-   try{url=new URL(plan?.url);}catch{throw reason('PLANS_UNAVAILABLE');}
-   const label=typeof plan.label==='string'?plan.label.trim().slice(0,40):'';
-   const id=url.searchParams.get('plan_id')||url.pathname.split('/').pop();
-   if(!label||!id||!Number.isSafeInteger(plan.days)||plan.days<=0||!Number.isSafeInteger(plan.cents)||plan.cents<=0||
-      url.origin!=='https://afdian.com'||url.username||url.password)throw reason('PLANS_UNAVAILABLE');
-   return {id,label,days:plan.days,cents:plan.cents,url:url.href};
-  });
-  if(new Set(parsed.map(p=>p.id)).size!==parsed.length)throw reason('PLANS_UNAVAILABLE');
-  return parsed;
+  if(!response.ok||!expectedCatalog(plans)||data.autoCheckout!==true||
+     !plans.every(p=>typeof p.label==='string'&&p.label.trim()))
+   throw reason('PLANS_UNAVAILABLE');
+  return plans.map(p=>({...planFor(p.id),label:p.label.trim().slice(0,40)}));
  }
- const buyUrl=src=>base+'/buy?src='+(src==='float'?'float':'pro');
+ function isCashier(link,plan){
+  if(typeof link!=='string'||!/^https:\/\/(checkout|pancake)\.waffo\.ai\//.test(link)||/[\s\\]/.test(link))return false;
+  try{
+   const url=new URL(link);
+   // Authenticated subscription checkout. A one-time payment can never carry a buyer token.
+   if(plan?.billing==='monthly'){
+    if(!expectedPlan(plan)||!/^#token=[A-Za-z0-9._-]{32,4096}$/.test(url.hash))return false;
+    url.hash='';
+   }
+   return payUrlOk(url,payHosts)&&checkoutPath.test(url.pathname)&&!/%(?:2f|5c|3f|23)/i.test(url.pathname)&&
+    (!link.includes('?')||url.search==='?pid='+skuFor(plan));
+  }catch{return false;}
+ }
  async function startPayment(action,plan){
+  if(!expectedPlan(plan))throw reason('PLAN_UNAVAILABLE');
   if(action!=='new'&&action!=='extend')throw reason('INVALID_ACTION');
-  const proof=await deviceProof(action==='extend'?'renew-checkout':'purchase-checkout');
-  const {ref,token,expiresAt,payUrl,action:returned}=await api('/pay/checkout/extension-start',
-   plan?{...proof,plan:plan.id,days:plan.days}:proof);
-  let url;
-  try{url=new URL(payUrl);}catch{throw reason('LICENSE_RESPONSE');}
-  // The cashier must be for the chosen plan, so a different one is never opened silently.
-  if((plan&&url.searchParams.get('plan_id')!==plan.id)||returned!==action||!/^ds[a-f0-9]{32}$/.test(ref)||!(/^[a-f0-9]{64}$/).test(token)||
-     !Number.isSafeInteger(expiresAt)||expiresAt<=now()||url.origin!=='https://afdian.com'||
-     url.pathname!=='/order/create'||url.username||url.password||url.hash||url.searchParams.get('custom_order_id')!==ref)
+  const proof=await deviceProof(action==='extend'?'renew-checkout':'purchase-checkout',plan.id);
+  const {ref,token,expiresAt,payUrl,action:returned,plan:returnedPlan}=await api('/pay/checkout/extension-start',
+   {...proof,plan:plan.id,channel:'waffo'});
+  // Waffo 收银台链接里不带我们的订单号，所以由服务器回传所选套餐 id；不一致就不打开，避免付错套餐。
+  if(returnedPlan!==plan.id||returned!==action||!/^ds[a-f0-9]{32}$/.test(ref)||!(/^[a-f0-9]{64}$/).test(token)||
+     !Number.isSafeInteger(expiresAt)||expiresAt<=now()||!isCashier(payUrl,plan))
    throw reason('LICENSE_RESPONSE');
-  return {ref,token,expiresAt,payUrl:url.href};
+  return {ref,token,expiresAt,payUrl};
  }
  async function readPayment({ref,token}){
   const {status,action,expiresAt}=await api('/pay/checkout/status',{ref,token});
-  if(status==='pending')return {status};
+  if(status==='pending'||status==='refunded')return {status};
   if(status!=='claimed'||!['new','extend'].includes(action)||!Number.isSafeInteger(expiresAt))throw reason('LICENSE_RESPONSE');
   return {status,action,expiresAt};
  }
- return {verify,listPlans,buyUrl,startPayment,readPayment};
+ async function cancelSubscription(){
+  const proof=await deviceProof('cancel-subscription');
+  const {state}=await api('/pay/subscription/cancel',proof);
+  if(!['canceling','canceled'].includes(state))throw reason('LICENSE_RESPONSE');
+  return {state};
+ }
+ return {verify,listPlans,startPayment,readPayment,isCashier,cancelSubscription};
 }
 
 export function summarizeCopies(rows){
@@ -87,17 +99,4 @@ export function summarizeCopies(rows){
  }
  const repeated=[...groups.values()].filter(group=>group.count>1).sort((a,b)=>b.count-a.count);
  return {total:rows.length,duplicateCount:repeated.length,groups:repeated.slice(0,20)};
-}
-
-export function createProHandler({license,readRows}){
- return async msg=>{
-  if(msg.kind==='PRO_STATUS')return license.verify('status');
-  if(msg.kind==='PRO_ACTIVATE')return license.verify('activate',msg.code);
-  if(msg.kind==='PRO_CHECK_DUPLICATES'){
-   const state=await license.verify('status'); // Never honor a UI cache or a previous result.
-   if(state.status!=='active')return {license:state,summary:null};
-   return {license:state,summary:summarizeCopies(await readRows())};
-  }
-  throw reason('INVALID_ACTION');
- };
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-tier="checking">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,70 +8,289 @@
   <link rel="stylesheet" href="wordmark.css">
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="pro/gate.css">
+  <link rel="stylesheet" href="panel/glass.css">
+  <link rel="stylesheet" href="glass-keys.css">
+  <link rel="stylesheet" href="analytics/page.css">
+  <link rel="stylesheet" href="panel/card.css">
+  <link rel="stylesheet" href="panel/interval.css">
+  <link rel="stylesheet" href="panel/organize.css">
+  <link rel="stylesheet" href="panel/motion.css">
+  <link rel="stylesheet" href="pro/api-guide.css">
 </head>
 <body class="settings-panel">
-<section id="device-gate" aria-labelledby="device-title">
-  <div class="brand-key license-brand"><span class="dengshen-wordmark" role="img" aria-label="灯神"><img class="dengshen-stroke dengshen-stroke--deng" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--shen" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--dot" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""></span></div>
-  <h1 id="device-title">浏览器授权</h1>
-  <p class="hint">请使用 DB- 激活码。</p><p id="device-status" role="status" aria-live="polite">正在核对浏览器授权…</p>
-  <form id="device-form" hidden><label for="device-code">激活码</label><input id="device-code" placeholder="DB-…" type="text" required maxlength="35" autocomplete="off" spellcheck="false"><button id="device-activate" type="submit">激活</button></form>
-  <div id="device-open"><button id="device-refresh" type="button" class="secondary">重新检查</button> <button id="device-buy" type="button" class="secondary">去爱发电购买／续费</button> <button id="device-renew" type="button" class="secondary" hidden>一键续费本机</button></div>
-  <p id="device-payment-status" role="status" aria-live="polite" hidden></p>
-  <div id="device-card" hidden></div>
+<section id="device-gate" aria-labelledby="device-title" hidden>
+  <div class="brand-key license-brand"><span class="dengshen-wordmark ds-lockup" role="img" aria-label="灯神"><img src="icons/dengshen-lockup.png" width="435" height="187" alt=""></span></div>
+  <h1 id="device-title">灯神控制台</h1>
+  <p id="device-status" role="alert">控制台未能加载，请重新打开。</p>
+  <div id="contact-support"><a href="pro/index.html">会员与付款</a></div>
+  <div id="device-open"><button id="device-refresh" type="button" class="secondary">重新载入</button></div>
 </section>
 
 <div class="workspace" hidden inert>
-  <aside class="sidebar" aria-label="灯神导航">
-    <header class="brand">
-      <h1 class="brand-title brand-key"><span class="dengshen-wordmark" role="img" aria-label="灯神"><img class="dengshen-stroke dengshen-stroke--deng" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--shen" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--dot" src="icons/dengshen-switch-wordmark.png" width="1774" height="887" alt=""></span></h1>
-    </header>
+  <div class="glass-nav">
+    <h1 class="brand-home"><a href="#analytics" title="返回数据"><img src="icons/dengshen-lockup.png" width="435" height="187" alt="灯神"></a></h1>
     <nav id="settings-nav" aria-label="主导航">
-      <a href="#overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>总览</a>
-      <a href="#ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg>AI 设置</a>
-      <a href="#library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>文案库 <small id="nav-count" class="count-chip" hidden></small></span></a>
-      <a href="#rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--inset)"/><circle cx="15" cy="12" r="2" fill="var(--inset)"/><circle cx="10" cy="18" r="2" fill="var(--inset)"/></svg>运行规则</a>
-      <a href="#records"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4M15 10v4M10 17v4"/></svg>记录</a>
+      <a href="#analytics">数据</a>
+      <a href="#search" class="search-shortcut"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>高级搜索</a>
+      <a href="#library">文案库<small id="nav-count" class="sr-only" hidden></small></a>
+      <a class="nav-break" href="#records">记录</a>
+      <a href="#rules">规则</a>
     </nav>
-    <nav class="nav-more" aria-label="更多工具">
-      <p>更多</p>
-      <a href="pro/index.html">授权</a>
-      <a href="deletion.html">删帖管理</a>
-      <a href="workbench/workbench.html"><span>AI 工作台<small>开发中</small></span></a>
-    </nav>
-    <a id="nav-update" class="nav-update" href="#update">检查更新<small id="nav-version"></small></a>
-  </aside>
+    <details class="more-menu" id="more-menu">
+      <summary title="工具与设置" aria-label="工具与设置"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h.1M12 12h.1M19 12h.1"/></svg></summary>
+      <nav class="glass-tools" aria-label="更多工具">
+        <span class="tool-group">创作工具</span>
+        <a href="#ai"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3C9 9 8 10 2 11.5 8 13 9 14 10 20c1.5-6 2-7 8-8.5C12 10 11.5 9 10 3ZM19 2v5M16.5 4.5h5M19 16v4M17 18h4"/></svg>AI 设置</a>
+        <a href="workbench/workbench.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>AI 工作台<small>开发中</small></a>
+        <a href="deletion.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1.1 13.3A2 2 0 0 0 8 21h8a2 2 0 0 0 2-1.7L19 6M10 10v7m4-7v7"/></svg>删帖管理</a>
+        <span class="tool-group">账号与版本</span>
+        <a href="pro/index.html"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v7q0 6 8 10 8-4 8-10V5ZM8.5 11.5l2.5 2.6 4.8-5"/></svg>会员与付款<small id="tier-countdown" role="timer" aria-live="off" title="会员剩余时间" hidden></small></a>
+        <a id="nav-update" href="#update"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v6h-6M4 20v-6h6M20 10A8.3 8.3 0 0 0 5 7M4 14a8.3 8.3 0 0 0 15 3"/></svg>检查更新<small id="nav-version"></small></a>
+        <button id="ds-full-motion" type="button" disabled aria-pressed="false" title="仅控制灯神的液态选中与点击缩放，不更改系统设置">玻璃动效<span>跟随系统</span></button>
+        <div class="material-slider">
+          <label for="glass-transparency">透明度</label>
+          <output id="glass-percent" for="glass-transparency">75%</output>
+          <input type="range" id="glass-transparency" min="0" max="100" step="1" value="75" disabled>
+          <span class="glass-scale" aria-hidden="true"><span>0% · 实色</span><span>通透 · 100%</span></span>
+        </div>
+      </nav>
+    </details>
+  </div>
 
   <main>
+    <div id="tier-bar">
+      <strong id="tier-status" role="status">核对会员中…</strong>
+      <button id="tier-refresh" type="button" class="secondary" disabled>重新检查</button>
+      <a id="tier-open" href="pro/index.html" target="_blank" rel="noopener">会员与付款</a>
+    </div>
+    <div id="ds-api-guide" hidden></div>
     <header class="page-header">
-      <h2 id="page-title" tabindex="-1">总览</h2>
+      <h2 id="page-title" tabindex="-1">数据</h2>
       <span id="run-state" class="pill" role="status">读取中</span>
-      <button id="stop-all" type="button" class="danger">停止全部模块</button>
     </header>
     <div id="message" role="status" aria-live="polite"></div>
 
-    <!-- 总览 -->
-    <div class="page" data-page="overview" hidden>
-      <section id="setup" aria-labelledby="setup-title" hidden>
-        <div class="section-heading"><h2 id="setup-title">开始使用</h2><span id="setup-progress" class="hint"></span></div>
-        <ol id="setup-steps" class="steps"></ol>
+    <div id="analytics-root" class="page" data-page="analytics" hidden>
+    <div id="app" hidden>
+      <div id="trend">
+        <div id="numbers"></div>
+        <div id="plot"></div>
+      </div>
+      <div class="sync-strip">
+        <span id="source" class="hint"></span>
+        <span id="sync-status" role="status" aria-live="polite">正在读取本机数据…</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="数据分析分页">
+        <button type="button" role="tab" id="tab-vel" aria-controls="p-vel" aria-selected="true">曝光流速</button>
+        <button type="button" role="tab" id="tab-radar" aria-controls="p-radar" aria-selected="false" title="24 小时热点、高匹配和时间线雷达"><svg aria-hidden="true" width="15" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 5-5 6-4.5 11C6 12 5.6 11 5.5 9 0 17 6 22 12 22s10-5 8-11c-.6-1.7-1.6-3.3-3-4 .4 1.8 0 3.5-1.4 4.6C16.6 7.4 15 4 12 2Z"/></svg>热点</button>
+        <button type="button" role="tab" id="tab-top" aria-controls="p-top" aria-selected="false">热门帖</button>
+        <button type="button" role="tab" id="tab-overview" aria-controls="p-overview" aria-selected="false">收益</button>
+        <button type="button" role="tab" id="tab-qual" aria-controls="p-qual" aria-selected="false">达标</button>
+        <button type="button" role="tab" id="tab-data" aria-controls="p-data" aria-selected="false">数据设置</button>
+        <button type="button" role="tab" id="tab-diag" aria-controls="p-diag" aria-selected="false">诊断</button>
+      </div>
+
+      <section id="p-overview" hidden role="tabpanel" aria-labelledby="tab-overview">
+        <div class="section-heading"><h2>X 收益发放</h2><p class="hint" id="cycle-range"></p></div>
+        <p id="pay-period" class="hint" hidden></p>
+        <form id="opening-form" hidden>
+          <label for="opening-date">原创收益开通日<small>未读取到日期，请按开通通知填写（UTC）</small></label>
+          <input type="date" id="opening-date" required aria-describedby="opening-status">
+          <button type="submit">保存</button>
+        </form>
+        <p id="opening-status" class="hint" role="status"></p>
+        <details id="verified-log">
+          <summary><span>昨日认证曝光 <strong id="verified-count">—</strong></span><span>较前日 <b id="verified-delta">—</b></span><span>转化率 <strong id="verified-rate">—</strong></span><span id="verified-history-count">每日记录</span></summary>
+          <p class="hint" id="verified-rule">UTC 日 · 转化率 = X 认证曝光 ÷ 总曝光。非结算有效曝光，缺失读数不补零。</p>
+          <div class="table-wrap"><table id="verified-days" aria-label="每日认证曝光记录" aria-describedby="verified-rule"></table></div>
+        </details>
+        <div id="overview-cards" class="cards"></div>
+        <p id="overview-note" class="hint"></p>
+        <details class="manual"><summary>手动补充本期曝光</summary>
+        <form id="cycle-total-form" class="inline-form">
+          <label>本期总曝光（替代逐帖估算）<input id="cycle-total" type="text" inputmode="numeric" placeholder="如 1,250,000 或 125万"></label>
+          <button type="submit" class="secondary">保存</button><button type="button" class="secondary" id="cycle-total-clear">清除</button>
+        </form>
+        </details>
+        <h3 class="list-title">最近发放记录</h3>
+        <div class="table-wrap"><table id="past-cycles"></table></div>
       </section>
 
-      <section id="master" aria-labelledby="master-title">
-        <div class="master-row">
-          <div>
-            <h2 id="master-title">灯神总开关</h2>
-            <p id="master-note" class="hint">读取中…</p>
-          </div>
-          <button id="master-switch" type="button" role="switch" aria-checked="false" aria-labelledby="master-title" disabled>总开关</button>
+      <section id="p-qual" role="tabpanel" aria-labelledby="tab-qual" hidden>
+        <div class="section-heading"><h2>达标倒计时</h2><p class="hint" id="qual-rule"></p></div>
+        <div id="qual-cards" class="cards"></div>
+        <div id="qual-bars" class="bars"></div>
+        <details class="manual"><summary>手动补充达标记录</summary>
+        <form id="qual-form" class="inline-form">
+          <label>近 90 天认证用户曝光<input id="qual-impr" type="text" inputmode="numeric" placeholder="如 312,450 或 31万"></label>
+          <label>认证粉丝数<input id="qual-fol" type="text" inputmode="numeric" placeholder="如 431"></label>
+          <button type="submit">记录一次</button>
+        </form>
+        <p id="qual-status" class="hint" role="status" aria-live="polite"></p>
+        <p class="hint">按近 30 天记录估算净增速和达标日。</p>
+        </details>
+        <h3 class="list-title">记录</h3>
+        <div id="qual-history" class="preview-list"></div>
+      </section>
+
+      <section id="p-top" role="tabpanel" aria-labelledby="tab-top" hidden>
+        <div class="section-heading"><h2>我的帖子 Top10</h2></div>
+        <div class="inline-form">
+          <label>时间范围<select id="top-days"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label>
+          <label>排序<select id="top-sort"><option value="views">按曝光</option><option value="rate">按互动率</option></select></label>
+          <label>类型<select id="top-kind"><option value="post">帖子</option><option value="article">文章</option><option value="all">全部</option></select></label>
+          <button type="button" class="secondary" id="top-copy">复制为文字</button>
+        </div>
+        <p id="top-note" class="hint"></p>
+        <div class="table-wrap"><table id="top-table"></table></div>
+      </section>
+
+      <section id="p-vel" role="tabpanel" aria-labelledby="tab-vel">
+        <div class="hour-strip">
+          <div id="account-hour" class="hour-readout" role="status"></div>
+          <details class="speed-rules"><summary id="vel-count">72 小时流速榜</summary><p class="hint" id="vel-rule"></p></details>
+        </div>
+
+        <div class="table-wrap"><table id="vel-table"></table></div>
+        <p id="vel-foot" class="hint"></p>
+      </section>
+
+      <section id="p-radar" role="tabpanel" aria-labelledby="tab-radar" hidden>
+        <div class="discovery" role="group" aria-label="热点筛选">
+          <button type="button" data-board="all" aria-pressed="true">全部热点 <span id="hot-count"></span></button>
+          <button type="button" data-board="match" aria-pressed="false" title="高级匹配：只看与本人高曝光原创帖主题接近的内容">高匹配 <span id="match-count"></span></button>
+          <button type="button" data-board="radar" aria-pressed="false">时间线雷达</button>
+        </div>
+        <div id="hot-board">
+          <details class="speed-rules"><summary>近 24 小时 · 曝光 ≥500</summary>
+            <p class="hint">首页、探索和搜索中的他人主帖，按发布均速取前 40 条。新帖按至少 6 分钟计算，高匹配仅排序加权 15%。</p>
+            <p id="match-rule" class="hint"></p>
+          </details>
+          <div class="table-wrap"><table id="hotspot-table" aria-label="24 小时热点与匹配度"></table></div>
+        </div>
+        <div id="timeline-board" hidden>
+          <p id="radar-note" class="hint"></p>
+          <div class="table-wrap"><table id="radar-table" aria-label="你刷到的起量帖" aria-describedby="radar-note"></table></div>
         </div>
       </section>
 
-      <div id="module-cards" class="cards"></div>
+      <section id="p-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+        <div class="auto-sync">
+          <label for="auto-sync">自动同步 X 数据</label>
+          <input id="auto-sync" type="checkbox" role="switch" aria-describedby="auto-info" checked disabled>
+          <p class="hint" id="auto-info">后台自动采集。缺数据时会搜索本人的公开原帖，可能留下 X 搜索记录。可随时关闭。</p>
+          <span id="auto-error" role="alert"></span>
+        </div>
+        <div class="section-heading"><h2>估算假设</h2></div>
+        <p class="hint">上期到账 ÷ 上期认证曝光 × 1,000，非 X 官方单价。</p>
+        <form id="settings-form" class="settings-grid">
+          <label>认证用户曝光占比 %<input id="s-verified" type="number" min="0" max="100" step="0.5"></label>
+          <label>回复上的曝光占比 %<input id="s-reply" type="number" min="0" max="100" step="0.5"></label>
+          <label>本账号原创收益开通日（UTC）<input id="s-rstart" type="date"></label>
+          <label>达标曝光门槛<input id="s-target-impr" type="number" min="1000" step="1000"></label>
+          <label>达标认证粉丝门槛<input id="s-target-fol" type="number" min="1" step="1"></label>
+          <label>流速：起步 / 小时<input id="s-v1" type="number" min="1" step="1"></label>
+          <label>流速：上升 / 小时<input id="s-v2" type="number" min="1" step="1"></label>
+          <label>流速：爆发 / 小时<input id="s-v3" type="number" min="1" step="1"></label>
+          <label>雷达：发布窗口（小时）<input id="s-vwin" type="number" min="1" max="72" step="1"></label>
+          <label>雷达：最低累计曝光<input id="s-vmin" type="number" min="0" step="10"></label>
+          <label>主页扫描最多滚动屏数<input id="s-scan" type="number" min="5" max="200" step="1"></label>
+          <div class="bar full"><button type="submit">保存设置</button><button type="button" class="secondary" id="s-reset">恢复默认</button><span id="settings-status" class="note" role="status"></span></div>
+        </form>
 
-      <section aria-labelledby="recent-title">
-        <div class="section-heading"><h2 id="recent-title">最近动态</h2><a href="#records">全部记录</a></div>
-        <div id="recent-logs" class="log-list" data-empty="暂无运行记录。开启模块后，进度会显示在这里。"></div>
+      <details class="manual bottom"><summary>手动获取数据</summary>
+      <div class="bar">
+        <button type="button" class="secondary" id="scan">扫描我的主页</button>
+        <button type="button" class="secondary" id="open-creator">打开 X 创作者页</button>
+        <span class="hint">仅保存在本机</span>
+      </div>
+      <div id="scan-status" role="status" aria-live="polite" class="note"></div>
+      </details>
+
+        <div class="section-heading"><h2>收益记录</h2></div>
+        <p class="hint">补录不计入单价和周期。</p>
+        <details class="manual"><summary>手动补充收益记录</summary>
+        <form id="payout-form" class="inline-form">
+          <label>该期最后一天（UTC）<input id="po-date" type="date" required></label>
+          <label>实际金额（美元）<input id="po-amount" type="number" min="0" step="0.01" required></label>
+          <label>该期总曝光（可选）<input id="po-impr" type="text" inputmode="numeric" placeholder="如 125万"></label>
+          <button type="submit">添加</button>
+        </form>
+        <p id="payout-status" class="hint" role="status"></p>
+        </details>
+        <div id="payout-list" class="preview-list"></div>
+
+        <div class="section-heading"><h2>备份与清除</h2></div>
+        <div class="bar"><button type="button" class="secondary" id="analytics-export">导出备份</button><label class="file secondary">导入备份<input id="import" type="file" accept="application/json,.json" hidden></label><button type="button" class="danger" id="analytics-clear">清除全部分析数据…</button></div>
+        <p id="data-status" class="hint" role="status"></p>
       </section>
+
+      <section id="p-diag" role="tabpanel" aria-labelledby="tab-diag" hidden>
+        <div class="section-heading"><h2>诊断</h2></div>
+        <p class="hint">仅记录数量和读取状态，不存帖文。</p>
+        <div id="diag-body" class="preview-list"></div>
+      </section>
+    </div>
+    </div>
+
+    <div class="page" data-page="search" hidden>
+      <form id="x-filter" aria-label="高级搜索" autocomplete="off" novalidate>
+        <div class="xf-query">
+          <label class="xf-words">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 5 5"/></svg>
+            <input type="search" name="keywords" aria-label="关键词" placeholder="关键词、话题，或只选下方条件" spellcheck="false">
+          </label>
+          <select name="sort" aria-label="结果排序"><option value="top">热门优先</option><option value="latest">最新优先</option></select>
+          <button type="submit" id="xf-go" title="在新标签页查看 X 搜索结果">搜索 <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></button>
+        </div>
+        <div class="xf-line">
+          <span id="xf-count-title">最低数量</span>
+          <div class="xf-counts" role="group" aria-labelledby="xf-count-title">
+            <label><span><svg aria-hidden="true" viewBox="0 0 24 24" stroke="#ffacc1"><path d="M20.6 5.3C18.2 3 14.2 3.5 12 6.6 9.8 3.5 5.8 3 3.4 5.3 0 8.8 2.4 14 12 20.5 21.6 14 24 8.8 20.6 5.3Z"/></svg>点赞</span><input name="minLikes" type="text" inputmode="numeric" maxlength="12" placeholder="不限" aria-label="最低点赞数"></label>
+            <label><span><svg aria-hidden="true" viewBox="0 0 24 24" stroke="#95efd0"><path d="m2 9 4-4 4 4M6 5v10q0 3 3 3h3m10-3-4 4-4-4m4 4V9q0-3-3-3h-3"/></svg>转发</span><input name="minReposts" type="text" inputmode="numeric" maxlength="12" placeholder="不限" aria-label="最低转发数"></label>
+            <label><span><svg aria-hidden="true" viewBox="0 0 24 24" stroke="#a2e0ff"><path d="M21 11.5a9 8.5 0 0 1-9 8.5 10 10 0 0 1-4-.8L3 21l1.3-5a8 8 0 0 1-1.3-4.5 9 8.5 0 0 1 18 0Z"/></svg>回复</span><input name="minReplies" type="text" inputmode="numeric" maxlength="12" placeholder="不限" aria-label="最低回复数"></label>
+            <label><span><svg aria-hidden="true" viewBox="0 0 24 24" stroke="#ffda86"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5-7 5Z"/></svg>收藏</span><input name="minBookmarks" type="text" inputmode="numeric" maxlength="12" placeholder="不限" aria-label="最低收藏数" aria-describedby="xf-bookmarks-note"></label>
+            <small id="xf-bookmarks-note" hidden>仅筛选已加载结果，下滑继续。</small>
+          </div>
+        </div>
+        <div class="xf-line">
+          <span id="xf-date-title">发布时间</span>
+          <div class="xf-picks" role="group" aria-labelledby="xf-date-title">
+            <button type="button" data-days="">不限</button>
+            <button type="button" data-days="1">今天</button>
+            <button type="button" data-days="7">近 7 天</button>
+            <button type="button" data-days="30">近 30 天</button>
+            <button type="button" data-days="custom" aria-controls="xf-dates">自定义</button>
+          </div>
+          <div id="xf-dates" hidden>
+            <label>起始日期（UTC）<input type="date" name="since"></label>
+            <label>截止日期（不含）<input type="date" name="until"></label>
+          </div>
+        </div>
+        <div class="xf-line">
+          <span>帖子内容</span>
+          <div class="xf-options">
+            <select name="media" aria-label="内容类型"><option value="">全部类型</option><option value="images">图片</option><option value="videos">视频</option><option value="media">图片或视频</option><option value="links">带链接</option></select>
+            <select name="lang" aria-label="语言"><option value="">所有语言</option><option value="zh">中文</option><option value="en">英文</option><option value="ja">日文</option></select>
+            <div class="xf-exclude" role="group" aria-label="排除内容">
+              <label class="xf-check"><input type="checkbox" name="noImages">不带图</label>
+              <label class="xf-check"><input type="checkbox" name="noVideos">不带视频</label>
+              <label class="xf-check"><input type="checkbox" name="noReplies">排除回复</label>
+            </div>
+          </div>
+        </div>
+        <div class="xf-line">
+          <label for="xf-from">发布作者</label>
+          <input id="xf-from" type="text" name="from" placeholder="@用户名" spellcheck="false">
+        </div>
+        <div class="xf-tools">
+          <button type="button" id="xf-reset" class="secondary">重置筛选</button>
+          <output id="xf-status" role="status" aria-live="polite"></output>
+          <button type="button" id="xf-apply" class="secondary" hidden>我的常用</button>
+          <button type="button" id="xf-remove" class="secondary" aria-label="移除常用筛选" title="移除常用筛选" hidden>×</button>
+          <button type="button" id="xf-save" class="secondary" title="仅保存筛选，不含关键词和作者">存为常用</button>
+        </div>
+      </form>
     </div>
 
     <!-- AI 设置 -->
@@ -87,14 +306,15 @@
       </section>
 
       <section aria-labelledby="model-title">
-        <div class="section-heading"><h2 id="model-title">模型与思考模式</h2><span class="hint">改完自动保存，下一次调用生效</span></div>
+        <div class="section-heading"><h2 id="model-title">模型与思考模式</h2><span class="hint">自动保存，下次生效</span></div>
         <div id="presets" class="presets" role="group" aria-label="一键预设"></div>
         <div id="ai-tasks"></div>
-        <p class="hint">选了不能看图的模型时，带图片的请求会自动改用 Flash。思考越深越慢、费用越高。</p>
+        <p class="hint">模型不支持图片时改用 Flash。深度思考更慢、费用更高。</p>
       </section>
 
       <section aria-labelledby="style-title">
         <div class="section-heading"><h2 id="style-title">「+」改写风格</h2></div>
+        <fieldset data-member-only disabled inert aria-labelledby="style-title">
         <label for="copy-language">文案语言</label>
         <select id="copy-language" aria-describedby="copy-language-status" disabled>
           <option value="">中文改写（不翻译）</option>
@@ -103,8 +323,9 @@
         </select>
         <p id="copy-language-status" class="hint" role="status">正在读取…</p>
         <button id="viral-toggle" type="button" class="secondary" role="switch" aria-checked="false" aria-describedby="viral-help" disabled>爆款叙事改写</button>
-        <p id="viral-help" class="hint">开启后「+」只按爆款规则改写：矛盾式开头、一句一行、对照画面收尾，语气可夸张但事实不编造。教程、通知类素材仍按常规改写；选了翻译时不生效。</p>
+        <p id="viral-help" class="hint">冲突开头，一句一行，对比收尾，不编造事实。教程、通知和翻译除外。</p>
         <p id="viral-status" class="hint" role="status"></p>
+        </fieldset>
       </section>
     </div>
 
@@ -135,23 +356,35 @@
             <label class="file">选择 JSON 文件<input id="import-file" type="file" accept="application/json,.json"></label>
             <label for="import-text">或粘贴 JSON<textarea id="import-text" rows="5" placeholder="粘贴 rows 数组或含 rows 的文案包"></textarea></label>
             <div class="bar"><button id="import-preview" type="button" class="secondary">检查并预览</button><button id="import-apply" type="button" disabled>合并导入</button></div>
-            <p id="import-summary" role="status">导入只合并，不覆盖同 ID 的不同内容；是否实际发帖仍由发帖模块开关决定。</p><div id="import-rows" class="import-rows"></div>
+            <p id="import-summary" role="status">仅合并，不覆盖同 ID 的不同内容。发帖由模块开关控制。</p><div id="import-rows" class="import-rows"></div>
           </details>
           <details id="bulk-details" class="well"><summary>批量粘贴纯文字</summary><label for="bulk-mode">分隔方式<select id="bulk-mode"><option value="lines">每个非空行一条</option><option value="separator">单独一行 --- 分隔（每条可多行）</option></select></label><label for="bulk-text">待添加原文<textarea id="bulk-text" rows="8" placeholder="粘贴多条文案；选择上方分隔方式"></textarea></label><div class="bar"><button id="bulk-add" type="button">批量添加并启用</button></div></details>
           <div class="bar"><button id="export" type="button" class="secondary">导出 JSON</button><select id="export-part" aria-label="选择要导出的分卷" hidden></select><button id="clear" type="button" class="danger">清空文案库</button></div>
         </details>
 
         <details class="library-rules"><summary>发布与存储规则</summary>
-          <p class="hint">下一次自动发帖先选已启用的优先文案，同一优先级按入库顺序发布。优先标记不会启动发帖、打断当前文案或跳过冷却。发布前自动去掉“AI概念配图”和来源链接，按原文发布，不调用 AI；平台确认成功后自动从库里删除，失败或结果未知时不删。</p>
-          <p class="hint">每个浏览器的文案库独立，各 1 GB。图片和 GIF 每个最多 5 MB，MP4 每个最多 20 MB，单条附件合计 24 MB。带 MP4 或 GIF 的混合附件可以存库，自动发帖会跳过。</p>
+          <p class="hint">启用的文案按优先级、入库顺序发布。设为优先不会启动发帖、打断当前任务或跳过冷却。去掉“AI概念配图”和来源链接后按原文发布，不调用 AI。仅在平台确认成功后自动删稿。</p>
+          <p class="hint">每个浏览器 1 GB。图片或 GIF ≤ 5 MB，MP4 ≤ 20 MB，每条合计 ≤ 24 MB。混合附件含 MP4 或 GIF 时仅入库，不自动发帖。</p>
         </details>
       </section>
     </div>
 
     <!-- 运行规则 -->
     <div class="page" data-page="rules" hidden>
+      <nav class="section-nav" aria-label="规则分类">
+        <a href="#time-settings">时间间隔</a><a href="#interaction-settings">互动筛选</a><a href="#followback-settings">回帖与回关</a>
+      </nav>
+      <section id="time-settings" aria-labelledby="time-title">
+        <div class="section-heading"><h2 id="time-title">时间间隔</h2><span class="hint">两端调范围，中间平移</span></div>
+        <fieldset data-member-only disabled inert aria-labelledby="time-title">
+        <form id="time-form" inert><div id="time-fields"></div><div class="bar"><button type="submit">保存间隔</button><button type="button" id="time-reset" class="secondary">恢复默认</button></div><p id="time-status" role="status">正在读取时间配置…</p></form>
+        </fieldset>
+        <details><summary>固定的安全间隔</summary><p class="hint">发帖、互动回复、回帖之间至少 23 秒；互动关注和回关共用 70 秒最短间隔。互动与回帖都不点赞。最短和最长填相同值就是固定冷却。刷新或停止不会清掉已记录的冷却。</p></details>
+      </section>
+
       <section id="interaction-settings" aria-labelledby="interaction-title">
-        <div class="section-heading"><h2 id="interaction-title">互动：回复哪些帖子</h2><span class="hint">只改规则，不启动任务</span></div>
+        <div class="section-heading"><h2 id="interaction-title">自动互动</h2><span class="hint">仅影响互动模块</span></div>
+        <fieldset data-member-only disabled inert aria-labelledby="interaction-title">
         <div class="interaction-switches">
           <div>
             <button id="interaction-search-toggle" class="secondary" type="button" role="switch" aria-checked="false" disabled>读取中…</button>
@@ -159,7 +392,7 @@
           </div>
           <div>
             <button id="interaction-follow-toggle" class="secondary" type="button" role="switch" aria-checked="false" aria-describedby="interaction-follow-help" disabled>读取中…</button>
-            <p id="interaction-follow-help" class="hint">只关注确认是蓝 V 的作者，与回关共用 70 秒最短间隔，互动关注优先。</p>
+            <p id="interaction-follow-help" class="hint">仅关注蓝 V，与回关间隔至少 70 秒，互动优先。</p>
           </div>
         </div>
         <div class="filter-row">
@@ -181,20 +414,15 @@
         <form id="interaction-search-options" hidden>
           <label for="interaction-keywords">搜索关键词</label>
           <textarea id="interaction-keywords" rows="3" maxlength="2420" placeholder="例如：Claude Code" aria-describedby="interaction-keywords-help" disabled></textarea>
-          <p id="interaction-keywords-help" class="hint">每行一个，最多 20 个，按顺序轮换；留空用默认 AI 话题。</p>
+          <p id="interaction-keywords-help" class="hint">每行一个，最多 20 个，依次轮换。留空用 AI 话题。</p>
           <div class="bar"><button id="interaction-filters-save" type="submit" disabled>保存关键词</button></div>
           <p id="interaction-filters-status" class="hint" role="status"></p>
         </form>
+        </fieldset>
       </section>
 
-      <section id="time-settings" aria-labelledby="time-title">
-        <div class="section-heading"><h2 id="time-title">时间间隔</h2><span class="hint">单位：秒</span></div>
-        <form id="time-form"><div id="time-fields"></div><div class="bar"><button type="submit">保存时间设置</button><button type="button" id="time-reset" class="secondary">填入默认值</button></div><p id="time-status" role="status">正在读取时间配置…</p></form>
-        <details><summary>固定的安全间隔</summary><p class="hint">发帖、互动回复、回帖之间至少 23 秒；互动关注和回关共用 70 秒最短间隔。互动与回帖都不点赞。最短和最长填相同值就是固定冷却。刷新或停止不会清掉已记录的冷却。</p></details>
-      </section>
-
-      <section aria-labelledby="scope-title">
-        <div class="section-heading"><h2 id="scope-title">回帖与回关的范围</h2></div>
+      <section id="followback-settings" aria-labelledby="scope-title" hidden>
+        <div class="section-heading"><h2 id="scope-title">回帖与回关</h2></div>
         <details><summary>回帖</summary><p class="hint">优先检查本人最近 48 小时原帖下的评论，不限蓝 V、关注状态或单帖条数，由 DeepSeek 逐条决定是否回复，同一条不重复发送。查完后再检查最近 7 天的提及，两处查完休息 10 分钟。</p></details>
         <details><summary>回关</summary><p class="hint">仅回关带蓝色认证标记且已关注你的账号；金 V、灰 V、未认证或无法确认的一律跳过。从认证关注者列表第一位开始，当前屏没有待处理账号时才下移半屏。工作页出错时安全关闭，15 分钟后新开一页；X 限流时至少等 30 分钟；结果未确认时只核对已加载的目标，不重复关注。</p></details>
       </section>
@@ -202,47 +430,55 @@
 
     <!-- 记录 -->
     <div class="page" data-page="records" hidden>
-      <section aria-labelledby="logs-title">
-        <div class="section-heading"><h2 id="logs-title">运行日志</h2></div>
-        <label for="log-module">模块筛选<select id="log-module"><option value="">全部</option><option value="posting">发帖</option><option value="interaction">互动</option><option value="notifications">回帖</option></select></label>
+      <nav class="section-nav" aria-label="记录分类">
+        <a href="#activity">日志</a><a href="#worker-details">工作页</a><a href="#interaction-stats">互动统计</a><a href="#reply-memory">回帖记忆</a>
+      </nav>
+      <section id="activity" aria-labelledby="logs-title">
+        <div class="section-heading">
+          <h2 id="logs-title">运行日志</h2>
+          <select id="log-module" aria-label="模块筛选"><option value="">全部模块</option><option value="posting">发帖</option><option value="interaction">互动</option><option value="notifications">回帖</option><option value="followback">回关</option></select>
+        </div>
         <div id="logs" class="log-list" data-empty="暂无运行记录。"></div>
-        <details><summary>互动筛选统计</summary><p id="interaction-diagnostics" class="hint" role="status"></p></details>
       </section>
-      <section aria-labelledby="memory-title">
+      <section id="worker-details" aria-label="工作页状态" hidden>
+        <div id="module-cards" class="cards"></div>
+      </section>
+      <section id="interaction-stats" aria-label="互动筛选统计" hidden>
+        <p id="interaction-diagnostics" class="hint" role="status"></p>
+      </section>
+      <section id="reply-memory" aria-labelledby="memory-title" hidden>
         <div class="section-heading"><h2 id="memory-title">回帖记忆</h2></div>
-        <p class="hint" id="memory-help">记下回过谁、说过什么，让回帖能认人、不重复、口径一致。回复确认发出后才记；只存本浏览器，每个账号最多 200 人，90 天没联系自动遗忘。</p>
+        <p class="hint" id="memory-help">仅在确认发出后记入本机。每账号最多 200 人，90 天未联系自动清除。</p>
         <p id="memory-status" role="status">正在读取…</p>
         <button id="memory-clear" type="button" class="danger" aria-describedby="memory-help" disabled>清空回帖记忆</button>
-      </section>
-      <section aria-labelledby="following-title">
-        <div class="section-heading"><h2 id="following-title">已关注库</h2></div>
-        <p class="hint">只读采集，按账号去重；保留历史记录，不保证覆盖全部关注账号。</p>
-        <div class="bar"><button id="following-read" type="button">读取当前关注列表</button><button id="following-stop" type="button" class="danger" disabled>停止读取</button><button id="following-export" type="button" class="secondary">导出已关注库</button></div>
-        <p id="following-status" role="status">尚未读取</p><p id="following-count"></p>
-        <details><summary>查看账号</summary><div id="following-list"></div></details>
       </section>
     </div>
 
     <!-- 检查更新 -->
     <div class="page" data-page="update" hidden>
       <section aria-label="检查更新">
-        <div class="bar">
-          <button id="update-check" type="button">检查更新</button>
-          <button id="update-apply" type="button" disabled>立即更新</button>
-        </div>
+        <div class="section-heading"><h2 id="update-version">灯神</h2><span class="pill" id="update-source">Chrome 网上应用店</span></div>
+        <p class="hint">手动检查不会强制重载或要求选择文件夹。</p>
+        <div class="bar"><button id="update-check" type="button" aria-describedby="update-status">检查更新</button></div>
         <p id="update-status" class="update-status" role="status" aria-live="polite"></p>
       </section>
     </div>
 
-    <footer>遇到发送结果不确定时会停止，避免重复操作。X 页面改版后可能需要更新扩展。</footer>
+    <footer class="panel-end">
+      <a href="#records" aria-label="查看运行记录"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 10a9 9 0 1 1 1.2 7M3.2 4.5V10H8.7M12 7v5l3.5 2"/></svg><span id="recent-logs" data-empty="暂无运行记录"></span></a>
+    </footer>
   </main>
 </div>
 
 <dialog id="library-confirm" aria-labelledby="library-confirm-title" aria-describedby="library-confirm-description">
   <h2 id="library-confirm-title">请确认</h2>
   <p id="library-confirm-description"></p>
-  <div class="bar"><button type="button" id="library-confirm-cancel" class="secondary" autofocus>取消</button><button type="button" id="library-confirm-accept" class="danger">确认</button></div>
+  <div class="bar"><button type="button" id="library-confirm-cancel" class="secondary">取消</button><button type="button" id="library-confirm-accept" class="danger">确认</button></div>
 </dialog>
-<script src="pro/settings-gate.mjs" type="module"></script>
+<script src="analytics/core.js"></script>
+<script src="glass-material.js"></script>
+<script src="glass-motion.js"></script>
+<script src="glass-keys.js"></script>
+<script type="module" src="panel/card.mjs"></script>
 </body>
 </html>

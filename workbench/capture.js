@@ -17,14 +17,17 @@
  const outsideQuote=(article,element)=>{const quote=element.closest(QUOTE);return !quote||!article.contains(quote);};
  function read(article){
   const time=[...article.querySelectorAll('a[href*="/status/"] time')].find(t=>outsideQuote(article,t));
-  const path=time?.closest('a')?.getAttribute('href')?.match(/^\/([A-Za-z0-9_]{1,15})\/status\/(\d+)$/);
+  const reader=globalThis.DengshenXRead;
+  const href=reader?reader.permalink(article)?.getAttribute('href'):time?.closest('a')?.getAttribute('href');
+  const path=href?.match(/^\/([A-Za-z0-9_]{1,15})\/status\/(\d+)$/);
   if(!path)return null; // 没有时间戳链接的是广告或占位卡片
   const bodies=[...article.querySelectorAll('[data-testid="tweetText"]')];
-  const own=bodies.find(e=>outsideQuote(article,e)),quoted=bodies.find(e=>!outsideQuote(article,e));
+  const own=reader?reader.text(article):bodies.find(e=>outsideQuote(article,e)),quoted=bodies.find(e=>!outsideQuote(article,e));
+  const at=reader?.createdAt(article);
   const nameBlock=[...article.querySelectorAll('[data-testid="User-Name"]')].find(e=>outsideQuote(article,e));
-  const group=[...article.querySelectorAll('[role="group"][aria-label]')].find(e=>outsideQuote(article,e));
+  const group=reader?reader.postGroup(article):[...article.querySelectorAll('[role="group"][aria-label]')].find(e=>outsideQuote(article,e));
   return {id:path[2],url:'https://x.com/'+path[1]+'/status/'+path[2],name:textOf(nameBlock?.querySelector('a')).trim(),
-   text:textOf(own).trim(),quote:textOf(quoted).trim(),postedAt:time.getAttribute('datetime')||'',
+   text:textOf(own).trim(),quote:textOf(quoted).trim(),postedAt:Number.isFinite(at)?new Date(at).toISOString():time?.getAttribute('datetime')||'',
    truncated:[...article.querySelectorAll('[data-testid="tweet-text-show-more-link"]')].some(e=>outsideQuote(article,e)),
    metricsLabel:group?.getAttribute('aria-label')||''};
  }
@@ -54,7 +57,7 @@
   if(stopped||!enabled||location.pathname.startsWith('/i/grok'))return;
   try{const permit=await chrome.runtime.sendMessage({kind:'WB_CAPTURE_READY'});if(!permit?.ok||!permit.state?.enabled||stopped||!enabled)return;}
   catch(error){if(/context invalidated/i.test(error.message))stop();return;}
-  const posts=[...document.querySelectorAll('article[data-testid="tweet"]')].map(read).filter(Boolean);
+  const posts=(globalThis.DengshenXRead?.posts()??[...document.querySelectorAll('article[data-testid="tweet"]')]).map(read).filter(Boolean);
   const fresh=posts.filter(p=>sent.get(p.id)!==signature(p)).slice(0,60);
   const focal=location.pathname.match(/^\/[A-Za-z0-9_]{1,15}\/status\/(\d+)/)?.[1];
   const answers=focal?replies(focal).filter(r=>!page.replies.has(r.id)).slice(0,40):[];

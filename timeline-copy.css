@@ -1,25 +1,89 @@
-/* 6.5: 「+」统一使用灯神渐变红（与控制台「停止全部模块」同一套 --rim-red），X / 知乎 / 头条 / 搜狐 / 网易 / 微博 / Quora 外观一致。
-   关键属性加 !important，避免被各网站自己的 button 样式覆盖；尺寸仍按各站点排版分别设置。 */
-button.x-assistant-copy-post{
- -webkit-appearance:none;appearance:none;box-sizing:border-box!important;
- display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-width:0;margin:0;padding:0!important;
- border:0!important;border-radius:9999px!important;outline:0;cursor:pointer;
- font:700 22px/1 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif!important;letter-spacing:0!important;text-indent:0!important;text-shadow:none!important;text-transform:none!important;
- background:linear-gradient(145deg,#ff9eac,#ff4e6d 45%,#be263b 78%,#ff6c82) center/.72em .72em no-repeat!important;
- -webkit-background-clip:text!important;background-clip:text!important;
- color:transparent!important;-webkit-text-fill-color:transparent!important;
- box-shadow:none;transition:box-shadow .15s ease,transform .12s ease,opacity .15s ease;
+/* Shared collector control. Keep the native title/aria-label and actual text
+   (including fallback for CSS failures); paint the icon independently of site fonts. */
+button.x-assistant-copy-post {
+  --ds-hit:34px; --ds-face:24px; --ds-gap:5px;
+  /* Only the icon is visible. Keep the original site-specific tap target. */
+  --ds-glyph:linear-gradient(138deg,#ff594b 5%,#ff3039 36%,#ed123a 60%,#bf0032 95%);
+  --ds-ok:#08aa72;--ds-error:#f12973;--ds-wait:#888e98;
+  --ds-travel:scale(1);
+  all:unset!important; box-sizing:border-box!important;
+  display:inline-grid!important; place-items:center!important;
+  position:relative!important; vertical-align:middle!important; align-self:center!important;
+  flex:0 0 var(--ds-hit)!important; width:var(--ds-hit)!important; height:var(--ds-hit)!important;
+  padding:0!important; margin:0 0 0 var(--ds-gap)!important; border:0!important;
+  appearance:none!important;
+  background:none!important;box-shadow:none!important;filter:none!important;
+  border-radius:0!important;cursor:pointer!important;overflow:visible!important;
+  opacity:1!important;
+  color:transparent!important; -webkit-text-fill-color:transparent!important;
+  font-size:0!important; letter-spacing:0!important; line-height:0!important;
+  text-indent:0!important; text-shadow:none!important; user-select:none!important;
+  -webkit-tap-highlight-color:transparent;
 }
-button.x-assistant-copy-post:hover:not(:disabled){box-shadow:inset 0 0 0 999px rgba(255,78,109,.16)}
-button.x-assistant-copy-post:active:not(:disabled){transform:scale(.9)}
-button.x-assistant-copy-post:focus-visible{outline:2px solid #ff4e6d;outline-offset:2px}
-button.x-assistant-copy-post:disabled{cursor:default}
-button.x-assistant-copy-post[data-state="busy"]{opacity:.7;font-size:16px!important;letter-spacing:1px!important;background-size:100% 100%!important}
-/* 已入库：绿色对勾；出错：纯红叹号（X 的出错状态直接用提示文字作 state） */
-button.x-assistant-copy-post[data-state="saved"]{background:none!important;color:rgb(0,186,124)!important;-webkit-text-fill-color:rgb(0,186,124)!important}
-button.x-assistant-copy-post:not([data-state="ready"]):not([data-state="busy"]):not([data-state="saved"]){background:none!important;color:#e0314b!important;-webkit-text-fill-color:#e0314b!important}
-/* 各站点排版尺寸 */
-.sacred-toutiao-copy,.sacred-sohu-copy,.sacred-netease-copy{display:inline-grid!important;vertical-align:middle;margin-inline-start:8px}
-.sacred-zhihu-copy{vertical-align:middle}
-.sacred-weibo-copy{display:inline-grid!important;vertical-align:middle;margin-inline-start:4px;width:26px;height:26px;flex:0 0 26px;font-size:19px!important}
-.sacred-quora-copy{display:inline-grid!important;vertical-align:middle;margin-inline-start:5px;width:28px;height:28px;flex:0 0 28px;font-size:20px!important}
+button.x-assistant-copy-post::before { content:none!important; }
+button.x-assistant-copy-post::after {
+  all:unset;content:''!important;pointer-events:none!important;
+  box-sizing:border-box!important;position:absolute!important;inset:0!important;
+  margin:auto!important;display:block!important;width:16px!important;height:16px!important;
+  transition:transform .14s ease!important;
+}
+button.x-assistant-copy-post:not([data-state="busy"])::after {
+  transform:var(--ds-travel)!important;
+}
+button.x-assistant-copy-post[data-state="ready"]::after {
+  background:var(--ds-glyph)!important;
+  /* One continuous rounded cross without a double-bright centre. */
+  clip-path:path("M8 0a1.4 1.4 0 0 1 1.4 1.4v5.2h5.2a1.4 1.4 0 0 1 0 2.8H9.4v5.2a1.4 1.4 0 0 1 -2.8 0V9.4H1.4a1.4 1.4 0 0 1 0 -2.8h5.2V1.4A1.4 1.4 0 0 1 8 0Z")!important;
+}
+button.x-assistant-copy-post:is(:hover,:focus-visible):enabled{
+  --ds-travel:scale(1.06);
+  --ds-glyph:linear-gradient(138deg,#ff7566,#ff383c 38%,#fb1647 64%,#ce0036);
+}
+button.x-assistant-copy-post:active:enabled{--ds-travel:scale(.965)}
+button.x-assistant-copy-post:disabled{cursor:default!important}
+/* Some collectors store a translated error message in data-state. */
+button.x-assistant-copy-post:not(:is([data-state="ready"],[data-state="saved"],[data-state="busy"]))::after{
+  background:var(--ds-error)!important;
+  clip-path:path("M15 7H8.8l2.37-2.37A4.8 4.8 0 1 0 12.69 9H15a7 7 0 1 1 -2.29 -5.92L15 .8Z")!important;
+}
+button.x-assistant-copy-post[data-state="saved"]::after{
+  width:calc(var(--ds-face) * .51)!important;height:calc(var(--ds-face) * .27)!important;
+  background:none!important;border-left:2px solid var(--ds-ok)!important;border-bottom:2px solid var(--ds-ok)!important;
+  transform:translateY(-1px) rotate(-45deg)!important;
+}
+button.x-assistant-copy-post[data-state="busy"]{cursor:progress!important}
+button.x-assistant-copy-post[data-state="busy"]::after{
+  background:none!important;border:2px solid var(--ds-wait)!important;border-left-color:transparent!important;
+  border-radius:50%!important;animation:ds-collect-spin .85s linear infinite!important;
+}
+@keyframes ds-collect-spin {to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){
+  button.x-assistant-copy-post[data-state="busy"]::after{animation:none!important}
+  button.x-assistant-copy-post::after{transition:none!important}
+}
+button.x-assistant-copy-post[data-sacred-copy-post]{--ds-gap:0px}
+button.x-assistant-copy-post[data-ds-placement="header"]{
+  --ds-hit:32px;--ds-gap:3px; margin-block:-5px!important;margin-right:5px!important;
+}
+button.x-assistant-copy-post:is(.sacred-zhihu-copy,.sacred-toutiao-copy,.sacred-sohu-copy,.sacred-netease-copy,.sacred-tencent-copy){
+  --ds-face:22px;--ds-hit:30px;
+}
+button.x-assistant-copy-post:is(.sacred-quora-copy,.sacred-weibo-copy){
+  --ds-hit:28px;--ds-face:21px;--ds-gap:4px;
+}
+button.x-assistant-copy-post[data-sacred-tencent-list]{
+  --ds-hit:23px;--ds-face:20px;--ds-gap:3px; margin-block:-3px!important;z-index:2!important;
+}
+@media(max-width:520px) {
+  button.x-assistant-copy-post.x-assistant-copy-post {--ds-hit:28px;--ds-face:20px;--ds-gap:2px}
+}
+
+/* A disabled plus absorbs the tap; never let it fall through to a post. */
+button.x-assistant-copy-post[data-ds-locked] {
+  pointer-events:auto!important;
+  cursor:default!important;
+}
+button.x-assistant-copy-post[data-ds-locked]:not([data-state="busy"])::after{
+  background:#858e9b!important;
+  clip-path:polygon(42% 4%,58% 4%,58% 42%,96% 42%,96% 58%,58% 58%,58% 96%,42% 96%,42% 58%,4% 58%,4% 42%,42% 42%)!important;
+}

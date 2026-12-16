@@ -22,7 +22,7 @@
    if(port.getAttribute('data-armed')!=='1'){close();return null;}
    const poll=()=>{
     if(!host.isConnected||document.defaultView.location.pathname!==(parentId?path:'/home')||
-     document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase()!==owner)return null;
+     globalThis.DengshenXRead?.profile()?.getAttribute('href')?.toLowerCase()!==owner)return null;
     let result;try{result=JSON.parse(port.getAttribute('data-result'));}catch{return null;}
     if(result?.evidence!=='x_create_result'||(result.parentId||null)!==parentId)return null;
     if(result.kind==='confirmed'&&typeof result.postId==='string'&&/^[1-9]\d{0,19}$/.test(result.postId)&&result.url==='https://x.com'+owner+'/status/'+result.postId)

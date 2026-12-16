@@ -2,12 +2,16 @@
 (() => {
  const PREFIX='xAssistantHomeTimelineV1:',ROOT='[data-testid="primaryColumn"]',ROWS='article[data-testid="tweet"], [data-testid="emptyState"]';
  const failure=(code,message)=>Object.assign(Error(message),{code});
- const home=()=>location.pathname==='/home',root=()=>document.querySelector(ROOT);
+ const home=()=>location.pathname==='/home',root=()=>document.querySelector(ROOT)||document.querySelector('main,[role="main"]');
  const text=value=>String(value||'').replace(/\s+/g,' ').trim();
  const visible=node=>!!node?.isConnected&&!node.closest('[hidden],[inert],[aria-hidden="true"]')&&(!node.getClientRects||node.getClientRects().length>0)&&
   (!globalThis.getComputedStyle||!['none','hidden','collapse'].includes(globalThis.getComputedStyle(node).display)&&!['hidden','collapse'].includes(globalThis.getComputedStyle(node).visibility));
- const rows=()=>[...root()?.querySelectorAll(ROWS)||[]].filter(visible);
- const account=()=>{const value=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href');return /^\/[A-Za-z0-9_]{1,15}$/.test(value||'')?value.toLowerCase():null;};
+ const rows=()=>{
+  const main=root();if(!main)return [];
+  const found=[...main.querySelectorAll(ROWS)];
+  return (found.length?found:(globalThis.DengshenXRead?.posts(main)||[])).filter(visible);
+ };
+ const account=()=>{const value=globalThis.DengshenXRead?.profile()?.getAttribute('href');return /^\/[A-Za-z0-9_]{1,15}$/.test(value||'')?value.toLowerCase():null;};
  const storage=()=>globalThis.XAssistantRuntime?.storage||globalThis.chrome?.storage?.local;
  const descriptor=node=>{
   const label=text(node.innerText||node.textContent);if(!label)return null;

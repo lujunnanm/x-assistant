@@ -10,6 +10,11 @@
 root.dataset.build=chrome.runtime.getManifest().version;
 
  const invalidate=message=>window.dispatchEvent(new CustomEvent('x-assistant-invalidate',{detail:{reason:message}}));
+ // A retired content script cannot handle clicks. The analytics teardown
+ // may unslot the toolbar synchronously, so remove this exact node last.
+ window.addEventListener('x-assistant-invalidate',event=>{
+  if(event.detail?.code==='EXTENSION_CONTEXT_INVALIDATED')queueMicrotask(()=>root.remove());
+ },{once:true});
  window.addEventListener('x-assistant-invalidate',event=>{const message=event.detail?.reason||'扩展已更新，请刷新页面';root.querySelectorAll('button').forEach(button=>button.disabled=true);root.querySelectorAll('[role="status"]').forEach(status=>status.textContent=message);},{once:true});
  // A sleeping MV3 worker may miss one heartbeat. Stop only on repeated failures.
  let heartbeatFailures=0,heartbeatPending=false;

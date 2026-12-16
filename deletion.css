@@ -27,3 +27,64 @@ input[type=checkbox] { display:inline-block; flex:0 0 auto; width:16px; height:1
 .delete-row .badge.keep { color:var(--ice); }
 .delete-row .text { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-line; }
 #matched:empty::before { content:'没有符合条件的帖子'; }
+
+/* 仅布局：控件对齐、文本换行和窄屏适配。 */
+body.ds-internal-page .workspace .sidebar{gap:12px 16px}
+body.ds-internal-page .workspace nav a{min-height:40px;font-size:14px}
+body.ds-internal-page .workspace main>section:not(.card){padding-block:24px}
+body.ds-internal-page .workspace main>section:last-child{padding-bottom:8px}
+body.ds-internal-page .section-heading{gap:8px 12px;margin-bottom:12px}
+body.ds-internal-page .section-heading h2{font-size:18px;line-height:1.4}
+.workspace .hint{margin:0 0 16px;max-width:76ch;font-size:13px}
+body.ds-internal-page :is(.workspace,#confirm-dialog) button{min-height:40px;max-width:100%;padding:8px 16px;white-space:normal;overflow-wrap:anywhere}
+body.ds-internal-page .workspace details{margin:16px 0 0;padding:4px 16px}
+.workspace details>summary{padding:8px 0;line-height:1.6;font-size:14px}
+body.ds-internal-page .workspace details[open]{padding-bottom:16px}
+body.ds-internal-page .workspace details[open]>summary{margin-bottom:8px}
+.workspace label,#confirm-dialog label{margin:0;font-size:14px;line-height:1.6}
+.workspace :is(textarea,select,input:not([type=checkbox])),#confirm-account{padding:8px 12px;margin:8px 0 0;min-height:40px;line-height:1.55}
+#verify-links{margin-top:12px}
+#status,#progress,#summary,#status-ledger{font-size:14px;line-height:1.65}
+#status{max-width:none;margin:12px 0 0}
+#summary:not(:empty),#progress:not(:empty){margin-bottom:12px}
+body.ds-internal-page .filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px}
+.filter-grid>*{min-width:0}
+.filter-grid>label:has(textarea){display:flex;flex-direction:column;justify-content:flex-end}
+.filter-grid textarea{min-height:80px}
+.filter-grid+.hint{margin:16px 0 0}
+.filter-checks{grid-template-columns:minmax(0,1fr);gap:8px}
+.check-option,.delete-row label{display:flex;align-items:flex-start;gap:8px}
+.workspace .check-option{padding-block:4px}
+.workspace input[type=checkbox]{display:block;flex:none;width:16px;height:16px;min-height:0;margin:4px 0 0;padding:0}
+.workspace .sub-option{margin-left:24px;font-size:13px}
+.filter-checks label:has(select){display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.workspace .sub-option select{width:auto;flex:1 1 128px;margin:0}
+.preview-list,#status-ledger{max-height:min(60dvh,32rem)}
+.preview-list{margin-top:12px}
+.preview-list>*{padding:12px 8px;overflow-wrap:anywhere}
+.preview-list p{margin:0;max-width:none;font-size:14px}
+.delete-row .text{min-width:0}
+.delete-row .meta{align-items:center;gap:4px 12px;margin:8px 0 0 24px;font-size:13px}
+.delete-row .badge{padding:0 8px}
+.preview-list:empty::before,#status-ledger:empty::before{display:block;font-size:13px}
+.preview-list:empty::before{padding:16px 8px;text-align:center}
+.actions{display:flex;justify-content:flex-end;margin-top:16px;padding-top:16px}
+#confirm-dialog{width:min(448px,calc(100% - 24px));padding:24px}
+#confirm-summary{margin-top:12px}
+#confirm-warning{margin:16px 0;padding-left:12px;font-size:14px}
+#confirm-dialog .bar{margin-top:24px}
+@media (max-width:720px){
+ body.ds-internal-page .filter-grid{grid-template-columns:minmax(0,1fr)}
+ .filter-checks label:has(select){max-width:320px}
+}
+@media (max-width:560px){
+ body.ds-internal-page .workspace main>section:not(.card){padding-block:16px}
+ body.ds-internal-page .workspace main>section:last-child{padding-bottom:4px}
+ body.ds-internal-page .workspace nav a{font-size:13px}
+ body.ds-internal-page .workspace details{padding-inline:12px}
+ body.ds-internal-page :is(.workspace,#confirm-dialog) button{padding-inline:12px}
+ #summary+.bar button,.actions button{flex:1 1 100%}
+ #scan{flex:1 1 auto}
+ #confirm-dialog{padding:16px}
+ #confirm-dialog .bar{margin-top:16px}
+}

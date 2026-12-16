@@ -100,7 +100,7 @@ function userParts(mode,data,input){
 function maxTokensFor(mode,input,targetLanguage){
  if(isReplyMode(mode))return 8192;
  const longSource=targetLanguage||mode==='zhihu-rewrite'||mode==='timeline-rewrite'&&
-  (input.toutiaoType==='article'||input.sohuType==='article'||input.neteaseType==='article');
+  (input.toutiaoType==='article'||input.sohuType==='article'||input.neteaseType==='article'||input.tencentType==='article');
  return longSource?8192:isRewriteMode(mode)?4096:512;
 }
 

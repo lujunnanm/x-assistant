@@ -25,6 +25,7 @@
     if(confirmed(record,prior))return 'already_replied';
     if(skipBlocks(record,now))return 'skipped_issue';
     if(uncertain(record,prior))return 'unknown_send';
+    if(record?.status==='deferred'&&Number.isFinite(record.retryAt)&&record.retryAt>now)return 'retry_later';
     if(attempted.has(row.id))return 'attempted_this_window';
     return null;
   }

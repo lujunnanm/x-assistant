@@ -8,7 +8,7 @@
  let control=null,timer=null,mirrorTimer=null,preSubmitTask=null;const progress=value=>section.style.setProperty('--progress',Math.max(0,Math.min(1,value)));const show=t=>(output.textContent=t,!/下次发帖/.test(t)&&progress(0));
 
  const local=api.storage||chrome.storage.local;
- const read=async()=>{const data=await local.get([KEY,'xAssistantPostSchedulesV1']),state=data[KEY];const account=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')||state?.account;const saved=data.xAssistantPostSchedulesV1?.[account?.toLowerCase()];return saved?{...state,lastPostedAt:saved.lastPostedAt,nextPostAt:saved.nextPostAt}:state;};
+ const read=async()=>{const data=await local.get([KEY,'xAssistantPostSchedulesV1']),state=data[KEY];const account=globalThis.DengshenXRead?.profile()?.getAttribute('href')||state?.account;const saved=data.xAssistantPostSchedulesV1?.[account?.toLowerCase()];return saved?{...state,lastPostedAt:saved.lastPostedAt,nextPostAt:saved.nextPostAt}:state;};
  const check=signal=>{if(signal.aborted)throw new DOMException('发帖已停止','AbortError');globalThis.XAssistantWorkspace?.check(signal);};
  const sleep=(ms,signal)=>api.sleep(ms,signal);
  const visible=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden';};
@@ -34,16 +34,27 @@
   const now=mediaSignature(dialog);
   return now.count===owned.count&&now.videos<=owned.videos;
  };
- const mediaUploading=dialog=>[...dialog.querySelectorAll(attachmentSelector)].some(attachment=>[...attachment.querySelectorAll('[role="progressbar"]')].some(visible));
- const mediaReady=(dialog,paths)=>{
+ const mediaUploading=dialog=>[...dialog.querySelectorAll(attachmentSelector)].some(attachment=>[...attachment.querySelectorAll('[role="progressbar"],progress')].some(visible));
+ const mediaState=(dialog,paths,wakeLazy=false)=>{
   const count=paths.length,videoCount=paths.filter(path=>path?.startsWith('data:video/mp4;')).length,imageCount=count-videoCount;
-  if(!hasAttachment(dialog)||mediaRemoveButtons(dialog).length!==count||mediaUploading(dialog))return false;
-  const images=[...dialog.querySelectorAll(imagePreviewSelector)].filter(image=>visible(image)&&image.complete===true&&image.naturalWidth>0&&image.naturalHeight>0);
-  const videos=[...dialog.querySelectorAll(videoPreviewSelector)].filter(video=>visible(video)&&!video.error&&Number(video.readyState)>=2);
-  return images.length>=imageCount&&videos.length>=videoCount;
+  const slots=mediaRemoveButtons(dialog).length,uploading=mediaUploading(dialog);
+  const previews=imageCount?[...dialog.querySelectorAll(imagePreviewSelector)]:[];
+  // An inactive, pinned tab may never intersect the lazy-loading viewport.
+  // Only wake the composer's own local previews; never fetch a remote source.
+  if(wakeLazy)for(const img of previews){
+   if(img.getAttribute('loading')==='lazy'&&!img.complete&&!img.srcset&&!img.closest('picture')&&
+      /^(?:blob:https:\/\/x\.com\/|data:image\/(?:png|jpeg|webp|gif);)/i.test(img.src))img.setAttribute('loading','eager');
+  }
+  const images=previews.filter(visible),videos=[...dialog.querySelectorAll(videoPreviewSelector)].filter(visible);
+  const loaded=images.filter(img=>img.complete===true&&img.naturalWidth>0&&img.naturalHeight>0).length+
+   videos.filter(v=>!v.error&&Number(v.readyState)>=2).length;
+  // Four remove buttons alone are not evidence of four decoded images.
+  const ready=hasAttachment(dialog)&&slots===count&&!uploading&&images.length===imageCount&&videos.length===videoCount&&loaded===count;
+  return {ready,slots,loaded,uploading};
  };
+ const mediaReady=(dialog,paths)=>mediaState(dialog,paths).ready;
  const waitCleanup=async(fn,count=50)=>!!await globalThis.XAssistantTasks.waitFor(fn,{timeout:count*100});
- async function uploadImage(dialog,paths,signal,guard,observeOwned){
+ async function uploadImage(dialog,paths,signal,guard,observeOwned,guardUpload){
   guard();
   const isVideo=path=>path?.startsWith('data:video/mp4;'),isGif=path=>path?.startsWith('data:image/gif;');
   const accepts=input=>{
@@ -73,9 +84,17 @@
   guard();if(!inputs[0].isConnected||!dialog.contains(inputs[0])||!accepts(inputs[0])||inputs[0].files?.length)throw Error('图片入口或已有配图发生变化，未提交');
   try{inputs[0].files=data.files;}catch{Object.defineProperty(inputs[0],'files',{configurable:true,value:data.files});}
   inputs[0].dispatchEvent(new Event('input',{bubbles:true}));inputs[0].dispatchEvent(new Event('change',{bubbles:true}));
-  // X can take minutes to process a video; a short wait turned slow uploads into stops.
-  const ready=await globalThis.XAssistantTasks.waitForPage(()=>{const owned=mediaOwnership(dialog,paths.length);if(owned)observeOwned?.(owned);return mediaReady(dialog,paths);},{signal,timeout:paths.some(isVideo)?300000:90000});
-  if(!ready)throw postingFailure('POST_MEDIA_NOT_READY',`等待配图就绪超时（识别到 ${mediaRemoveButtons(dialog).length}/${paths.length} 张），未点击发送`);
+  // Image decoding and CSS progress changes need not mutate the DOM. Use the
+  // managed hidden-tab clock for each bounded recheck, not just at timeout.
+  const ready=await globalThis.XAssistantTasks.waitFor(()=>{
+   guardUpload();
+   const owned=mediaOwnership(dialog,paths.length);if(owned)observeOwned(owned);
+   return mediaState(dialog,paths,true).ready;
+  },{signal,timeout:paths.some(isVideo)?300000:90000,interval:document.hidden?1000:250});
+  if(!ready){
+   const {slots,loaded,uploading}=mediaState(dialog,paths);
+   throw postingFailure('POST_MEDIA_NOT_READY',`等待配图就绪超时（附件 ${slots}/${paths.length}，预览就绪 ${loaded}/${paths.length}${uploading?'，上传进度条仍在':''}），未点击发送`);
+  }
  }
  async function removeOwnedImage(dialog,owned,cleanable){
   if(!hasAttachment(dialog))return true;
@@ -83,13 +102,13 @@
   for(let left=owned.count;left>0;left--){
    await new Promise(resolve=>setTimeout(resolve,500));
    const buttons=mediaRemoveButtons(dialog);
-   if(buttons.length!==left||!cleanable()||globalThis.XAssistantWorkspace?.canCleanComposer?.()===false)return false;
+   if(buttons.length!==left||!cleanable()||mediaUploading(dialog)||globalThis.XAssistantWorkspace?.canCleanComposer?.()===false)return false;
    try{clickNative(buttons[0]);}catch{return false;}
    if(!await waitCleanup(()=>cleanable()&&(left>1?mediaRemoveButtons(dialog).length===left-1:!hasAttachment(dialog)&&mediaRemoveButtons(dialog).length===0)))return false;
   }
   return true;
  }
- const waitAccount=signal=>wait(()=>document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href'),signal,'核对当前账号',300,'POST_ACCOUNT_NOT_READY');
+ const waitAccount=signal=>wait(()=>globalThis.DengshenXRead?.profile()?.getAttribute('href'),signal,'核对当前账号',300,'POST_ACCOUNT_NOT_READY');
  // Original posting has no permission to open /compose or use a status reply form.
  // Bind the unique original editor AND inline post button to their nearest shared
  // home composer (never the entire feed). The public probe returns counts only.
@@ -99,7 +118,7 @@
   const route=location.pathname,info={route,reason:'route',editors:0,buttons:0,files:0};
   const fail=reason=>({info:{...info,reason}});
   if(location.origin!=='https://x.com'||route!=='/home')return fail('route');
-  const own=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+  const own=globalThis.DengshenXRead?.profile()?.getAttribute('href')?.toLowerCase();
   if(!own||!/^\/[a-z0-9_]{1,15}$/.test(own)||account&&own!==account.toLowerCase())return fail('account');
   if(document.querySelector('[role="dialog"],[role="alertdialog"]'))return fail('dialog');
   const excluded='article,[data-testid="inline_reply_offscreen"],[role="dialog"],[role="alertdialog"],[hidden],[inert],[aria-hidden="true"]';
@@ -122,7 +141,9 @@
  globalThis.XAssistantPostingProbe={inspect:account=>inspectOriginal(account).info};
  async function publish(row,signal,runId){
   let dialog=null,editor=null,button=null,submitted=false,confirmed=false,ownsDraft=false,ownedUpload=null,expectedMedia=null,receipt=null;
-  let reserved=false,releasePreSubmit=null;
+  let reserved=false,releasePreSubmit=null,mediaTouched=false;
+  const onMediaTouch=e=>{if(e.isTrusted)mediaTouched=true;};
+  const touchEvents=['pointerdown','keydown','paste','drop','change'];
   const start=await read();check(signal);
   if(!start?.active||start.runId!==runId)throw new DOMException('已停止','AbortError');
   const owner=start.account,expected=core.editorText({innerText:row.text});
@@ -134,11 +155,11 @@
   };
   const assertOnline=()=>{if(globalThis.navigator?.onLine===false)throw postingFailure('NETWORK','浏览器当前离线，未点击发帖');};
   const same=()=>{const h=inspectOriginal(owner);return h.dialog===dialog&&h.editor===editor&&h.button===button&&!!dialog?.isConnected;};
-  const assertBound=(stage='')=>{check(signal);const current=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href');
+  const assertBound=(stage='')=>{check(signal);const current=globalThis.DengshenXRead?.profile()?.getAttribute('href');
    if(current&&current.toLowerCase()!==owner.toLowerCase())throw postingFailure('ACCOUNT_CHANGED',stage+'账号发生变化，未发送');
    if(!same())throw postingFailure('POST_COMPOSER_CHANGED',stage+'首页原创发帖按钮已变化（路径、正文编辑器或上下文不符），未发送');};
   const emptyBeforeUpload=()=>{assertBound('上传前');if(core.editorText(editor)!==expected||hasAttachment(dialog))throw postingFailure('POST_DRAFT_CHANGED','上传前文案或附件发生变化，未发送');};
-  const baseCleanable=()=>ownsDraft&&(!globalThis.XAssistantWorkspace||globalThis.XAssistantWorkspace.canCleanComposer?.()!==false)&&same()&&
+  const baseCleanable=()=>ownsDraft&&!mediaTouched&&(!globalThis.XAssistantWorkspace||globalThis.XAssistantWorkspace.canCleanComposer?.()!==false)&&same()&&
    (!core.editorText(editor)||core.editorText(editor)===expectedEditor);
   const clearOwnedText=()=>{
    const current=core.editorText(editor);if(!current)return true;
@@ -151,7 +172,7 @@
   const cleanupOwnedDraft=async()=>{
    if(!ownsDraft)return null;
    if(hasAttachment(dialog)){
-    if(!ownedUpload||!baseCleanable()||!sameOwnedMedia(dialog,ownedUpload))return 'RESIDUAL_DRAFT';
+    if(!ownedUpload||!baseCleanable()||!sameOwnedMedia(dialog,ownedUpload)||mediaUploading(dialog))return 'RESIDUAL_DRAFT';
     if(!await removeOwnedImage(dialog,ownedUpload,baseCleanable))return 'CLEANUP_FAILED';
    }
    const current=core.editorText(editor);
@@ -191,13 +212,11 @@
    if(!h)throw postingFailure('POST_EDITOR_NOT_READY','首页原创发帖框未就绪：'+JSON.stringify(inspectOriginal(owner).info)+'；未输入、未发送');
    ({dialog,editor,button}=h);
    await patch({phase:'filling'});await sleep(500,signal);assertBound('输入前');
-   // A previous attempt of this very copy may have left its exact text and/or its
-   // own uploads behind (slow media, lost receipt). That is not a user draft:
-   // clear it and start clean. Any other text is still preserved and stops.
-   const leftover=core.editorText(editor),leftoverMedia=hasAttachment(dialog)?mediaOwnership(dialog,Math.max(1,images.length)):null;
-   if((leftover.trim()||hasAttachment(dialog))&&leftover===expectedEditor&&(!hasAttachment(dialog)||leftoverMedia&&images.length)){
+   // A matching caption cannot prove ownership of attachments from a prior run.
+   const leftover=core.editorText(editor);
+   if(leftover.trim()&&leftover===expectedEditor&&!hasAttachment(dialog)){
     show('清理上次未完成的同一条发帖 '+row.id);
-    ownsDraft=true;ownedUpload=leftoverMedia;
+    ownsDraft=true;
     const issue=await cleanupOwnedDraft();ownsDraft=false;ownedUpload=null;
     if(issue)throw postingFailure(issue,'上次同一条发帖的残留未能清理，已保留，未覆盖');
     assertBound('清理残留后');
@@ -213,7 +232,11 @@
    await wait(()=>core.editorText(editor)===expected,signal,'文案写入回读');
    }
    if(images.length){
-    show('正在上传配图 '+row.id);await uploadImage(dialog,images,signal,emptyBeforeUpload,owned=>{ownedUpload??=owned;});
+    for(const type of touchEvents)dialog.addEventListener(type,onMediaTouch,true);
+    show('正在上传配图 '+row.id);await uploadImage(dialog,images,signal,emptyBeforeUpload,owned=>{ownedUpload??=owned;},()=>{
+     assertBound('上传期间');
+     if(mediaTouched||core.editorText(editor)!==expectedEditor)throw postingFailure('RESIDUAL_DRAFT','上传期间编辑器被操作，草稿已保留');
+    });
     expectedMedia=mediaSignature(dialog);
     if(!mediaReady(dialog,images))throw Error('配图未就绪或数量与文案库不一致，未发送');
     ownedUpload=mediaOwnership(dialog,images.length);
@@ -224,7 +247,7 @@
    if(images.length&&(!hasAttachment(dialog)))throw Error('等待期间媒体消失，未发送');
    await wait(()=>{const bs=[...dialog.querySelectorAll('[data-testid="tweetButton"],[data-testid="tweetButtonInline"]')].filter(b=>visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true');return bs.length===1?bs:null;},signal,'等待发帖按钮');
    assertBound('发送前');
-   const state=await read();check(signal);if(document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')!==state?.account)throw postingFailure('ACCOUNT_CHANGED','账号发生变化，未发送');if(!state?.active||state.runId!==runId)throw new DOMException('已停止','AbortError');
+   const state=await read();check(signal);if(globalThis.DengshenXRead?.profile()?.getAttribute('href')!==state?.account)throw postingFailure('ACCOUNT_CHANGED','账号发生变化，未发送');if(!state?.active||state.runId!==runId)throw new DOMException('已停止','AbortError');
    // Media posts publish after X finishes processing; give the read-only receipt time.
    const receiptWindow=hasVideo?120000:images.length?90000:15000;
    let finalButtons,clickedAt=null,attemptSubmittedAt=null;
@@ -244,10 +267,10 @@
       assertOnline();
       // Every asynchronous persistence boundary invalidates earlier DOM checks.
       assertBound('提交前');
-      if(document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')!==state.account)throw postingFailure('ACCOUNT_CHANGED','提交前账号发生变化，未发送');
+      if(globalThis.DengshenXRead?.profile()?.getAttribute('href')!==state.account)throw postingFailure('ACCOUNT_CHANGED','提交前账号发生变化，未发送');
       if(!dialog.isConnected||!editor.isConnected||!dialog.contains(editor))throw Error('提交前发帖框已更新，未发送');
       if(core.editorText(editor)!==expectedEditor)throw Error('提交前文案发生变化，未发送');
-      if(hasAttachment(dialog)!==!!images.length||(images.length&&(!sameOwnedMedia(dialog,expectedMedia)||!mediaReady(dialog,images))))throw Error('提交前附件发生变化，未发送');
+      if(mediaTouched||hasAttachment(dialog)!==!!images.length||(images.length&&(!sameOwnedMedia(dialog,expectedMedia)||!mediaReady(dialog,images))))throw Error('提交前附件发生变化，未发送');
       if(unsafeContext(dialog))throw Error('提交前发帖上下文发生变化，未发送');
       finalButtons=[...dialog.querySelectorAll('[data-testid="tweetButton"],[data-testid="tweetButtonInline"]')].filter(b=>visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true');
       if(finalButtons.length!==1||finalButtons[0]!==button||!finalButtons[0].isConnected||!dialog.contains(finalButtons[0]))throw Error('提交前发帖按钮已变化，未发送');
@@ -309,6 +332,7 @@
    if(duplicate&&!issue&&baseCleanable()&&!core.editorText(editor)&&!hasAttachment(dialog))return await read();
    throw error;
   }finally{
+   if(images.length&&dialog)for(const type of touchEvents)dialog.removeEventListener(type,onMediaTouch,true);
    releasePreSubmit?.();preSubmitTask=null;
   }
  }

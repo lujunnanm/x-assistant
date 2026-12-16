@@ -9,10 +9,11 @@ import {appendWorkbenchCopy} from './library.mjs';
 import {grokConnection} from './grok-connection.mjs';
 import {createDeveloperAccess} from './developer-access.mjs';
 import {DEVELOPER_VERIFIER} from './developer-verifier.mjs';
-import {membership} from '../pro/runtime.mjs';
 
 export const NEWS_ALARM='dsWorkbenchNews';
-const access=createDeveloperAccess({storage:chrome.storage.session,verifier:DEVELOPER_VERIFIER,authorize:()=>membership.requireActive()});
+// The independent developer password and per-document session remain
+// mandatory. Neither a paid card nor a free account replaces that check.
+const access=createDeveloperAccess({storage:chrome.storage.session,verifier:DEVELOPER_VERIFIER});
 let queue=Promise.resolve();
 const own=fn=>{const result=queue.then(fn);queue=result.catch(()=>{});return result;};
 const getSettings=async()=>normalizeSettings(await read(WB.SETTINGS));
@@ -212,14 +213,11 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
    if(!unlocked)throw Object.assign(Error('AI 工作台已锁定，请先在开发者工作台输入密码'),{code:'WORKBENCH_LOCKED'});
   };
   await guard();
-  await membership.requireActive();
-  await guard();
   return handler.run(message,sender);
  })());
 });
 chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name===NEWS_ALARM)(async()=>{
  if(!await access.any()){await chrome.alarms.clear(NEWS_ALARM);return;}
- await membership.requireActive();
  await refreshNews();
 })().catch(()=>{});});
 const leave=id=>access.removeTab(id).then(removed=>{if(removed)return schedule();}).catch(()=>{});

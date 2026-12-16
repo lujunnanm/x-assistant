@@ -126,11 +126,12 @@ export async function generateZhihuRewrite(source, fetcher = directGenerate, lan
   return {...result,imageIndexes:validateZhihuRewriteImages(result,post.imageUrls?.length||0)};
 }
 
-// 文章类来源（头条 / 搜狐 / 网易 / Quora）只有 ID 格式和类型不同。
+// 文章类来源（头条 / 搜狐 / 网易 / 腾讯新闻 / Quora）只有 ID 格式和类型不同。
 const ARTICLE_SOURCES={
   toutiao:{id:/^\d+$/,types:['article','w','video'],field:'toutiaoType'},
   sohu:{id:/^[0-9_]+$/,types:['article','video'],field:'sohuType'},
   netease:{id:/^[A-Z0-9]{16}$/,types:['article'],field:'neteaseType'},
+  tencent:{id:/^\d{8}[A-Z0-9]{8}$/,types:['article'],field:'tencentType'},
   quora:{id:/^[0-9a-f]{36}$/,types:['answer','question','post'],field:'quoraType'},
 };
 

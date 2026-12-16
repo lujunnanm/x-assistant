@@ -1,5 +1,28 @@
 // Observe responses already requested by X; never issue extra authenticated requests.
 (() => {
+  // Same read-only check as x-recognition.js; no identity is exposed across worlds.
+  function readXProfile() {
+    const excluded = 'article,aside,[role="dialog"],[role="alertdialog"],[aria-hidden="true"],[hidden],[inert],[contenteditable="true"]';
+    const visible = el => !el.closest(excluded);
+    const native = [...document.querySelectorAll('a[data-testid="AppTabBar_Profile_Link"]')].filter(visible);
+    const links = [...document.querySelectorAll('nav a[aria-label="个人资料"],nav a[aria-label="個人資料"],nav a[aria-label="Profile" i],nav a[aria-label="プロフィール"]')]
+      .filter(a => visible(a) && a.closest('nav').querySelector('a[href="/home"]'));
+    // A page being viewed is never proof of the signed-in user. Require the site
+    // account menu as a second signal when the dedicated profile marker is gone.
+    if (!native.length && (!links.length || ![...document.querySelectorAll(
+      '[data-testid="SideNav_AccountSwitcher_Button"],button[aria-label="账号菜单"],button[aria-label="账户菜单"],button[aria-label="帳號選單"],button[aria-label="Account menu" i],button[aria-label="アカウントメニュー"]'
+    )].some(visible))) return null;
+    if ([...document.querySelectorAll('[data-testid="loginButton"],nav a[href="/i/flow/login"]')].some(visible)) return null;
+    const candidates = [...native, ...links];
+    let owner = '';
+    for (const link of candidates) {
+      const path = (link.getAttribute('href') || '').toLowerCase();
+      if (!/^\/[a-z0-9_]{1,15}$/.test(path) || /^\/(?:i|home|search|explore|notifications|messages|settings|login|logout|compose|bookmarks|connect_people|tos|privacy|signup)$/.test(path) ||
+          link.origin !== 'https://x.com' || (owner && path !== owner)) return null;
+      owner = path;
+    }
+    return candidates[0] || null;
+  }
   // Chrome pauses real animation frames in hidden tabs. Remember their native
   // handles from document_start; without a private extension pulse they keep
   // exactly their native schedule. Never spoof visibility or foreground a tab.
@@ -18,7 +41,7 @@
     window.cancelAnimationFrame=function(id){const frame=pending.get(id);if(frame)frame.done=true;pending.delete(id);return cancel.call(window,id);};
     const eligible=()=>{const m=location.pathname.match(/^\/([a-z0-9_]{1,15})\/status\/(\d+)$/i);
       if(!document.hidden||!m||document.querySelector('[role="dialog"],[role="alertdialog"]'))return false;
-      const owner=document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+      const owner=readXProfile()?.getAttribute('href')?.toLowerCase();
       if(owner==='/'+m[1].toLowerCase())return true;
       // A nested read is allowed only along native parent metadata to our own
       // original. Matching conversation IDs alone cannot authorize a branch.
@@ -111,7 +134,7 @@
     }
     return {imageUrls,videoUrls,...(videoSources.length?{videoSources}:{}),...(mediaTextUrls.length?{mediaTextUrls}:{}),...(gifUrls.length?{gifUrls}:{}),...(missingGif?{missingGif:true}:{})};
   };
-  const relationViewer=()=>document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+  const relationViewer=()=>readXProfile()?.getAttribute('href')?.toLowerCase();
   function consume(data,requestViewer){
     const records=[],seen=new Set();
     const viewer=/^\/[a-z0-9_]{1,15}$/.test(requestViewer||'')&&relationViewer()===requestViewer?requestViewer:null;
@@ -149,7 +172,7 @@
     const route=/^\/(\w{1,15})\/status\/([1-9]\d{0,19})$/i.exec(location.pathname);
     const confirm=document.querySelectorAll('[data-testid="confirmationSheetConfirm"]');
     if(location.origin!=='https://x.com'||!route||confirm.length!==1||
-       document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase()!=='/'+route[1].toLowerCase())return;
+       readXProfile()?.getAttribute('href')?.toLowerCase()!=='/'+route[1].toLowerCase())return;
     const host=document.createElement('span'),port=document.createElement('span');host.hidden=true;
     host.setAttribute('data-sacred-delete-watch','');host.attachShadow({mode:'closed'}).append(port);
     const now=()=>performance.now(),watch={id:route[2],port,clicked:null,opened:now()};
@@ -163,7 +186,7 @@
   const op=url=>writeOp(url,'DeleteTweet');
   const postOp=url=>writeOp(url,'CreateTweet');
   const inlineButton='[data-testid="tweetButtonInline"]',postEditor='[data-testid="tweetTextarea_0"][contenteditable="true"],[data-testid="tweetTextarea_0"] [contenteditable="true"]';
-  const currentAccount=()=>document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+  const currentAccount=()=>readXProfile()?.getAttribute('href')?.toLowerCase();
   const exactText=text=>typeof text==='string'?text.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/\n+$/,''):null;
   const composerText=e=>{const blocks=e.querySelectorAll('[data-contents="true"] > [data-block="true"]');return exactText(blocks.length?[...blocks].map(b=>b.textContent||'').join('\n'):e.innerText??e.textContent??'');};
   const replyPath=()=>location.pathname.match(/^\/[a-z0-9_]{1,15}\/status\/([1-9]\d{0,19})$/i)?.[1];

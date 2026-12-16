@@ -57,6 +57,45 @@ export async function expireInteractionReview(run,account,now){
  return true;
 }
 
+// Before 6.30 a mention could leave the PREVIOUS rowId behind while saving
+// SEND_UNKNOWN on the actual parent. Only detach a stopped, durably recorded
+// attempt; this is neither evidence of publication nor permission to resend.
+export async function quarantineStoppedMention(expected,account,now,detailAuthor=null){
+ const key=KEYS.notifications,run=await read(key);
+ if(!expected||!run||run.active!==false||run.phase!=='stopped'||run.receipt||
+    !/^\/[a-z0-9_]{1,15}$/.test(account)||run.account!==account||!run.runId||!run.documentId||
+    !Number.isInteger(run.owner)||typeof run.text!=='string'||!run.text.trim()||run.sending||run.pendingSend||run.claimPending||
+    ['revision','runId','owner','account','documentId','rowId','submittedAt','text'].some(k=>run[k]!==expected[k]))return false;
+ const issue=run.lastIssue,id=issue?.targetId,since=Date.parse(run.submittedAt);
+ if(issue?.code!=='SEND_UNKNOWN'||issue.runId!==run.runId||!/^[1-9]\d{0,19}$/.test(id)||
+    !Number.isFinite(since)||!Number.isFinite(now)||now<since+30000||!Number.isFinite(issue.at)||
+    issue.at<since||issue.at>Math.min(now,since+120000))return false;
+ const [db,books]=await Promise.all([read(K.REPLY_CLAIMS),read(K.NOTIFICATION_REPLIES)]);
+ const ledger=db?.[account],book=books?.[account]?.records,c=ledger?.[id],r=book?.[id];
+ if(!c?.claimId||c.module!=='notifications'||c.status!=='unknown'||c.deferred||c.receipt||c.rootId||
+    c.runId!==run.runId||c.owner!==run.owner||c.documentId!==run.documentId||
+    r?.status!=='unknown'||r.reasonCode!=='SEND_UNKNOWN'||r.rootId||r.receipt||r.text!==run.text||
+    typeof r.author!=='string'||!/^[a-z0-9_]{1,15}$/i.test(r.author)||detailAuthor&&detailAuthor!==r.author.toLowerCase()||
+    !Number.isFinite(c.at)||!Number.isFinite(r.at)||
+    c.at<since||r.at<c.at||r.at>issue.at||c.author&&c.author!==r.author.toLowerCase())return false;
+ if(Object.values(ledger).some(x=>x?.module==='notifications'&&
+    (x.status==='in_flight'||x!==c&&x.runId===run.runId&&x.status==='unknown'&&!x.deferred)))return false;
+ if(run.rowId&&run.rowId!==id){
+  const previous=ledger[run.rowId];
+  if(previous?.status!=='confirmed'||book[run.rowId]?.status!=='confirmed'||!(previous.at<since))return false;
+ }
+ const holder=(await read(ACTION_GATE_KEY))?.holder;
+ if(holder&&(holder.module==='notifications'||holder.owner===run.owner))return false;
+ c.deferred={scope:'mention',author:r.author.toLowerCase(),text:run.text,since,nextAt:now+60000,checks:0};
+ book[id]={...r,previousReasonCode:r.reasonCode,reasonCode:'PENDING_TARGET_READBACK'};
+ const resolution={outcome:'quarantined',at:new Date(now).toISOString(),runId:run.runId,
+  targetId:id,rowId:id,previousRowId:run.rowId||null,submittedAt:run.submittedAt,text:run.text};
+ const next={...run,rowId:id,submittedAt:null,nextAt:null,error:null,revision:(run.revision||0)+1,resolution,
+  lastIssue:{...issue,code:'MENTION_REVIEW_PENDING',message:'仅此条回帖待核对，不会重发'}};
+ await writeAll({[K.REPLY_CLAIMS]:db,[K.NOTIFICATION_REPLIES]:books,[key]:next});
+ return true;
+}
+
 export async function stopTab(id){
  for(const key of Object.values(KEYS)){
   const s=await read(key);if(s?.owner===id&&s.active)await write(key,stopState(s));

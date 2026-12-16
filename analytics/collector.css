@@ -1,0 +1,110 @@
+/* Read-only counterpart to X's footer metrics. No action or analytics link. */
+article[data-testid="tweet"] [data-ds-views]{
+ color-scheme:light;color:light-dark(#536471,#93a4b1);
+ display:inline-flex;align-items:center;align-self:center;gap:4px;
+ flex:0 0 auto;box-sizing:border-box;white-space:nowrap;direction:ltr;
+ font:400 13px/18px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+ font-variant-numeric:tabular-nums;cursor:default;user-select:none;
+}
+article[data-testid="tweet"] [data-ds-views][data-grow]{flex:1 0 0;min-inline-size:max-content;padding-inline-end:8px}
+article[data-testid="tweet"] [data-ds-views]>svg{
+ width:18px;height:18px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2.1
+}
+article[data-testid="tweet"] [data-ds-views][data-compact]{font-size:11px;gap:2px;padding-inline-end:2px}
+article[data-testid="tweet"] [data-ds-views][data-compact]>svg{width:14px;height:14px}
+article[data-testid="tweet"] [data-ds-views][data-icon-only]>svg{display:none}
+article[data-testid="tweet"] [data-ds-views][data-icon-only]{margin-inline-start:4px}
+body:is([style*="rgb(0, 0, 0)"],[style*="rgb(21, 32, 43)"],[style*="background-color: black"],[style*="background-color:black"]) article[data-testid="tweet"] [data-ds-views],
+html:has(#x-assistant-float[data-skin="dark"]) body article[data-testid="tweet"] [data-ds-views]{color-scheme:dark}
+/* In-flow header badge, immediately before Grok or the copy / More pair. */
+article[data-testid="tweet"] [data-ds-velocity]{
+ color-scheme:light;
+ display:inline-flex;align-items:center;align-self:center;justify-content:center;gap:3px;
+ box-sizing:border-box;flex:0 0 auto;height:22px;padding:0 7px 0 5px;
+ margin-inline:auto 7px;white-space:nowrap;vertical-align:middle;
+ border-radius:7px;background:linear-gradient(115deg,var(--ds-start),var(--ds-end));
+ box-shadow:inset 0 0 0 1px var(--ds-rim),inset 0 2px 0 rgb(255 255 255/.09);
+ font:700 12px/18px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+ font-variant-numeric:tabular-nums;cursor:pointer;user-select:none;
+}
+article[data-testid="tweet"] [data-ds-velocity]>svg{display:block;flex:none;width:17px;height:17px}
+/* The collector assigns the level using the user's thresholds. No duplicate
+   thresholds here; the icon and its background always change together. */
+article[data-testid="tweet"] [data-ds-velocity][data-level="0"]{
+ color:light-dark(#314155,#f0f5ff);--ds-rim:light-dark(#b7c6d7,#526477);
+ --ds-start:light-dark(#eef3fa,#2a3543);--ds-end:light-dark(#dce6f2,#364658);
+}
+article[data-testid="tweet"] [data-ds-velocity][data-level="1"]{
+ color:light-dark(#00523e,#afffe1);--ds-rim:light-dark(#6ad2ac,#218965);
+ --ds-start:light-dark(#dbfff0,#07372e);--ds-end:light-dark(#a6f1d3,#0a513e);
+}
+article[data-testid="tweet"] [data-ds-velocity][data-level="2"]{
+ color:light-dark(#003b86,#c2eeff);--ds-rim:light-dark(#78baff,#297dc4);
+ --ds-start:light-dark(#d9f4ff,#0a3359);--ds-end:light-dark(#abcfff,#11497a);
+}
+article[data-testid="tweet"] [data-ds-velocity][data-level="3"]{
+ color:light-dark(#8c1d0c,#ffe1bd);--ds-rim:light-dark(#ff9170,#d36039);
+ --ds-start:light-dark(#ffe6bd,#592913);--ds-end:light-dark(#ffb5a5,#7f271f);
+}
+article[data-testid="tweet"] [data-ds-velocity]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+article[data-testid="tweet"] [data-ds-velocity][data-compact]{height:19px;padding-inline:4px;gap:0;font-size:11px;margin-inline-end:4px}
+article[data-testid="tweet"] [data-ds-velocity][data-compact]>svg{display:none}
+body:is([style*="rgb(0, 0, 0)"],[style*="rgb(21, 32, 43)"],[style*="background-color: black"],[style*="background-color:black"]) article[data-testid="tweet"] [data-ds-velocity],
+html:has(#x-assistant-float[data-skin="dark"]) body article[data-testid="tweet"] [data-ds-velocity]{
+ color-scheme:dark;
+}
+@media(max-width:580px) {
+ article[data-testid="tweet"] [data-ds-velocity]{height:20px;padding-inline:4px 5px;margin-inline-end:4px;gap:2px;font-size:11px}
+ article[data-testid="tweet"] [data-ds-velocity]>svg{width:15px;height:15px}
+}
+@media(forced-colors:active){
+ article[data-testid="tweet"] [data-ds-velocity]{border:1px solid CanvasText}
+}
+/* Render once outside the recycled feed cells, so neither the card nor its
+   scrolling area changes the height or click target of the underlying post. */
+#dengshen-speed-detail{
+ all:initial;position:fixed;box-sizing:border-box;z-index:2147483646;display:block;
+ width:min(320px,calc(100vw - 24px));padding:16px;border-radius:19px;
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;isolation:isolate;
+ font:500 14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+ font-variant-numeric:tabular-nums;overflow-wrap:anywhere;direction:ltr;
+ color-scheme:light;color:light-dark(#101925,#f3f7ff);
+ --muted:light-dark(#506174,#b5c3d3);--tile:light-dark(#f4f7f9,#ffffff0e);
+ --accent:light-dark(#42648e,#bfdbff);--tint:light-dark(#e6edf6,#304057);
+ --bar:linear-gradient(100deg,#50baef,#3877ff);
+ background:light-dark(rgb(255 255 255/.96),rgb(22 27 34/.96));backdrop-filter:blur(22px) saturate(1.25);
+ box-shadow:0 2px 7px #07172c14,0 15px 40px #06193724,inset 0 0 0 1px light-dark(#0a365818,#ffffff20);
+}
+body:is([style*="rgb(0, 0, 0)"],[style*="rgb(21, 32, 43)"],[style*="background-color: black"],[style*="background-color:black"]) #dengshen-speed-detail,
+html:has(#x-assistant-float[data-skin="dark"]) #dengshen-speed-detail{color-scheme:dark}
+#dengshen-speed-detail[data-level="1"]{
+ --accent:light-dark(#00654f,#76f9ca);--tint:light-dark(#d7f8ed,#114538);--bar:linear-gradient(100deg,#17ced5,#08aa75);
+}
+#dengshen-speed-detail[data-level="2"]{
+ --accent:light-dark(#004fa9,#90d9ff);--tint:light-dark(#dcefff,#163a62);
+}
+#dengshen-speed-detail[data-level="3"]{
+ --accent:light-dark(#b72524,#ffad9e);--tint:light-dark(#ffe0db,#572b28);--bar:linear-gradient(100deg,#ff963c,#ff2046);
+}
+#dengshen-speed-detail .ds-sp-head{display:flex;gap:12px;align-items:center}
+#dengshen-speed-detail .ds-sp-icon{background:var(--tint);display:grid;place-items:center;width:40px;height:40px;border-radius:12px;flex:none}
+#dengshen-speed-detail .ds-sp-summary{display:flex;min-width:0;align-items:center;flex-wrap:wrap;gap:4px 8px}
+#dengshen-speed-detail .ds-sp-summary strong{font-weight:800;font-size:20px;line-height:1.25;letter-spacing:-.5px}
+#dengshen-speed-detail .ds-sp-tier{color:var(--accent);background:var(--tint);font-size:13px;line-height:20px;padding:0 8px;font-weight:700;border-radius:7px}
+#dengshen-speed-detail .ds-sp-summary small{flex-basis:100%;color:var(--muted);font-size:13px}
+#dengshen-speed-detail .ds-sp-calc{margin:12px 0 4px;padding:8px;border-radius:9px;background:light-dark(#ebf5ff,#1e354c);text-align:center;text-wrap:balance;font-weight:700}
+#dengshen-speed-detail .ds-sp-score{background:var(--tile);padding:12px;border-radius:12px;margin:12px 0}
+#dengshen-speed-detail .ds-sp-row{display:flex;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;font-weight:650;align-items:baseline}
+#dengshen-speed-detail .ds-sp-row strong{font-size:14px;font-weight:800}
+#dengshen-speed-detail .ds-sp-track{margin:8px 0;height:6px;border-radius:6px;background:light-dark(#142e440f,#ffffff19)}
+#dengshen-speed-detail .ds-sp-bar{height:100%;border-radius:inherit;background:var(--bar)}
+#dengshen-speed-detail .ds-sp-signal{font-size:13px;color:light-dark(#0369b6,#7dd5ff);font-weight:650}
+#dengshen-speed-detail .ds-sp-counts{margin:4px 0}
+#dengshen-speed-detail :is(.ds-sp-note,.ds-sp-foot,.ds-sp-source){font-size:13px;color:var(--muted)}
+#dengshen-speed-detail .ds-sp-calc+.ds-sp-note{text-align:center}
+#dengshen-speed-detail .ds-sp-source{margin-top:12px;padding-top:8px;border-top:1px solid light-dark(#122a4215,#ffffff1e)}
+@media(max-width:340px),(max-height:560px){
+ #dengshen-speed-detail{padding:12px}
+ #dengshen-speed-detail .ds-sp-head{gap:8px}
+ #dengshen-speed-detail .ds-sp-score{margin:8px 0;padding:8px}
+}

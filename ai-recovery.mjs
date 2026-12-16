@@ -1,6 +1,6 @@
 // Generation-only recovery. Nothing in this module submits or retries an X action.
 const MESSAGES = Object.freeze({
-  missing_key: 'DeepSeek 密钥未配置，请在插件设置中保存',
+  missing_key: '请打开灯神「AI 设置」，粘贴 DeepSeek API Key 后点「验证并保存」',
   network: 'DeepSeek 连接失败或请求超时',
   image_read: '图片下载失败，未生成回复',
   image_format: '图片内容或格式无效，未生成回复',

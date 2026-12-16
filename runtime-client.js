@@ -38,5 +38,100 @@
   if(!accepted)return false;
   await runtime(module,'resolve',{runId:s.runId,account,reviewed:true});return true;
  };
- globalThis.XAssistantRuntime={call,runtime,storage,assertContext,isInvalid,retired:()=>retired,sleep,wakeReadOnly,check,abort,review,instanceId};
+ // Share a single display state across every "+" and automation switch in this
+ // isolated world. Authority stays with the worker; DOM flags are cosmetic.
+ const memberUI=(()=>{
+  const tips=new WeakMap(),checking=new WeakSet(),listeners=new Set();
+  let status=null,request=null,poll,expiry,closed=false;
+  // An offline status is the last confirmed membership, usable until leaseUntil.
+  const leased=()=>!status?.offline||status.leaseUntil>Date.now();
+  const paid=()=>!closed&&!retired&&leased()&&!status?.refunded&&status?.status==='active'&&Number.isSafeInteger(status.expiresAt)&&status.expiresAt>Date.now();
+  const offline=()=>!leased()||status?.status==='unavailable';
+  const hint=()=>!status?'正在核对会员…':offline()?'暂时无法核对会员，无需重复付款':'会员功能，暂不可用';
+  // Keep the disabled button as the hit target instead of letting a tap
+  // reach the host article/link, a drag handle or an ancestor shortcut.
+  function stopDisabled(event){
+   if(!event.currentTarget.disabled)return;
+   if(event.type.startsWith('key')&&!['Enter',' '].includes(event.key))return;
+   event.preventDefault();event.stopImmediatePropagation();
+  }
+  function guard(button){
+   for(const type of ['pointerdown','pointerup','mousedown','mouseup','click','auxclick','dblclick','keydown','keyup'])
+    button.addEventListener(type,stopDisabled,true);
+  }
+  function paint(button){
+   if(!tips.has(button))return;
+   const inactive=['saved','busy'].includes(button.dataset.state);
+   const locked=!paid()&&!inactive;
+   button.disabled=locked||inactive;
+   button.toggleAttribute('data-ds-locked',locked);
+   const tip=locked?'「+」改写入库 · '+hint():tips.get(button);
+   button.title=tip;button.setAttribute('aria-label',tip);
+  }
+  function render(){
+   clearTimeout(expiry);
+   if(paid())expiry=setTimeout(render,Math.min(2147483647,(status.offline?Math.min(status.expiresAt,status.leaseUntil):status.expiresAt)-Date.now()+1));
+   for(const button of document.querySelectorAll('button.x-assistant-copy-post'))paint(button);
+   for(const fn of listeners)fn();
+  }
+  function refresh(fresh=false){
+   if(closed||retired)return Promise.resolve();
+   if(!request)request=call({kind:'PRO_STATUS',fresh}).catch(()=>paid()?status:{status:'unavailable'}).then(next=>{
+    const changed=status?.status!==next?.status||status?.expiresAt!==next?.expiresAt||status?.offline!==next?.offline||status?.leaseUntil!==next?.leaseUntil||status?.refunded!==next?.refunded;
+    status=next;
+    if(changed&&!closed)render();
+   }).finally(()=>{request=null;});
+   return request;
+  }
+  const wake=()=>{if(!document.hidden)void refresh();};
+  // Only wake the worker; never infer a grant from a local storage event.
+  const changed=(delta,area)=>{if(area==='local'&&delta.dengshenLicenseGraceV1)wake();};
+  const shutdown=()=>{
+   closed=true;clearInterval(poll);clearTimeout(expiry);
+   document.removeEventListener('visibilitychange',wake);
+   try{chrome.storage.onChanged.removeListener(changed);}catch{}
+   listeners.clear();
+  };
+  function start(){
+   if(poll||closed)return;
+   poll=setInterval(()=>{if(!paid())wake();},60000);
+   document.addEventListener('visibilitychange',wake);
+   chrome.storage.onChanged?.addListener(changed);
+   window.addEventListener('x-assistant-invalidate',shutdown,{once:true});
+   window.addEventListener('pagehide',e=>{if(!e.persisted)shutdown();});
+   wake();
+  }
+  function describe(button,tip){
+   if(!tips.has(button))guard(button);
+   tips.set(button,tip);paint(button);start();
+  }
+  function subscribe(fn){listeners.add(fn);fn();start();}
+  async function aiReady(){
+   const info=await call({kind:'PRO_AI_READY'});
+   if(info?.configured===false)await call({kind:'PRO_OPEN_AI'});
+   return info?.configured===true;
+  }
+  // Text rewrites require a provider; a media-only capture does not.
+  async function collect(kind,post){
+   if(!paid())throw Error('请先核对会员状态');
+   if((kind==='NETEASE_REWRITE_ADD'||post.text?.trim()||post.title?.trim())&&!await aiReady())throw Error('请先在 AI 设置接入 API Key');
+   if(!paid())throw Error('请先核对会员状态');
+   return call({kind,post});
+  }
+  async function allow(event,button,needsAI=false){
+   if(!event?.isTrusted||!button?.isConnected||button.disabled||!paid()||checking.has(button))return false;
+   checking.add(button);
+   try{
+    await refresh();
+    if(!paid()||!button.isConnected||button.disabled)return false;
+    if(needsAI&&!await aiReady())return false;
+    return paid()&&button.isConnected&&!button.disabled;
+   }catch{
+    if(!closed&&!paid()){status={status:'unavailable'};render();}
+    return false;
+   }finally{checking.delete(button);}
+  }
+  return {paid,hint,describe,subscribe,allow,collect,guard};
+ })();
+ globalThis.XAssistantRuntime={call,runtime,storage,assertContext,isInvalid,retired:()=>retired,sleep,wakeReadOnly,check,abort,review,instanceId,memberUI};
 })();

@@ -7,22 +7,19 @@
  const keys={posting:'xAssistantPostingV1',interaction:'xAssistantRuntimeV1',notifications:'xAssistantNotificationsRuntimeV1',followback:'xAssistantFollowbackRuntimeV1'};
  let service={enabled:false,selected:{posting:false,interaction:false,notifications:false,followback:false},workers:{}},states={},ai={},loaded=false,busy=false,unavailable='',message='';
  const commandIssues={}, actionErrors={};
- const self=()=>document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.toLowerCase();
+ const missingProfile='未识别到当前账号，请在 X 主页加载完成后重试';
+ const self=()=>globalThis.DengshenXRead?.profile()?.getAttribute('href')?.toLowerCase();
  const uncertain=s=>s?.phase==='unknown'||!s?.active&&['submitting','deleting'].includes(s?.phase);
  const connectStartedAt=Date.now(),CONNECT_TIMEOUT_MS=12000;
  let restarting=null;
- const reviewBeforeRecovery=new Set(['SEND_UNKNOWN','RESIDUAL_DRAFT','RESIDUAL_POPUP','ACCOUNT_CHANGED','PAGE_CHANGED',
-  'RATE_LIMIT','FOLLOW_RATE_LIMIT','RETRY_WAIT','WORKER_REPLACING']);
  const stamp=ms=>Number.isFinite(ms)?new Date(ms+8*3600000).toISOString().slice(11,19):'';
  const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
- const controls=document.createElement('div');controls.className='master-control';
- const wordmark=chrome.runtime.getURL('icons/dengshen-switch-wordmark.png');
- controls.innerHTML=`<button type="button" data-a="service-toggle" role="switch" aria-checked="false" aria-label="开启灯神" disabled><span class="dengshen-wordmark" aria-hidden="true"><img class="dengshen-stroke dengshen-stroke--deng" src="${wordmark}" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--shen" src="${wordmark}" width="1774" height="887" alt=""><img class="dengshen-stroke dengshen-stroke--dot" src="${wordmark}" width="1774" height="887" alt=""></span></button>`;
- root.querySelector('header').prepend(controls);const master=controls.querySelector('button');
- const summary=document.createElement('div');summary.className='service-summary';summary.setAttribute('role','status');controls.after(summary);
+ const summary=document.createElement('div');summary.className='service-summary';summary.setAttribute('role','status');root.querySelector('header').append(summary);
  const notices=document.createElement('div');notices.className='workspace-notice';notices.setAttribute('role','status');notices.hidden=true;root.append(notices);
  const footer=document.createElement('nav');footer.className='workspace-links';footer.setAttribute('aria-label','控制台工具');
  footer.innerHTML='<button type="button" data-a="settings">设置</button><button type="button" data-a="logs">日志</button><span>发帖 · 全天 24 小时</span>';root.append(footer);
+ // Legacy selection flags are not launch requests when the service is stopped.
+ const switchedOn=module=>service.enabled===true&&service.selected?.[module]===true;
  const rows={};
  root.insertBefore(root.querySelector('[data-module="posting"]'),root.querySelector('[data-module="interaction"]'));
  for(const module of Object.keys(names)){
@@ -31,36 +28,85 @@
   const issue=document.createElement('div');issue.id='dengshen-'+module+'-diagnostic';issue.className='module-issue';issue.hidden=true;
   const detail=document.createElement('span');issue.append(detail);section.append(issue);
   selection.setAttribute('aria-describedby',issue.id);
-  const row={section,selection,focus,issue,detail,lamp:section.querySelector('.state-lamp'),action:'toggle'};
-  selection.onclick=event=>event?.detail>1?Promise.resolve():act(async()=>{
-   const action=row.action,token=service.workers?.[module]?.token;
-   if(action==='library'){await api.call({kind:'OPEN_PANEL',section:'library'});return;}
-   if(action==='inspect'){await api.call({kind:'SERVICE_FOCUS',module});return;}
-   if(action==='review'||action==='replace'){
-    if(!self()||self()!==service.account?.toLowerCase())throw Error('请在原账号登录后恢复');
-    if(action==='review'&&!await api.review(module,self()))return;
-    // While the master is off, review can settle the old result without
-    // starting anything. Do not close a work tab in this state.
-    if(!service.enabled)return;
-    restarting=module;render();
-    try{merge(await api.call({kind:'SERVICE_REPLACE_WORKER',module,account:self(),token}));}
-    finally{restarting=null;}
-    return;
+  const help=document.createElement('button');help.type='button';help.className='ds-recover';help.hidden=true;issue.append(help);
+  const reopen=module==='interaction'?document.createElement('button'):null;
+  const row={section,selection,focus,issue,detail,help,reopen,lamp:section.querySelector('.state-lamp')};
+  for(const button of [selection,focus,help])api.memberUI.guard(button);
+  let checkingRestart=false;
+  // Snapshot the intent and worker before act() rerenders or awaits the workspace.
+  // A failed or stale restart must never fall through to a toggle.
+  const invoke=async(event,action)=>{
+   if(event?.detail>1||!action||busy||event?.currentTarget?.disabled)return;
+   const account=action==='start'?self():service.account,token=service.workers?.[module]?.token;
+   if(['start','replace','review'].includes(action)){
+    const needsAI=module==='interaction'||module==='notifications';
+    const button=event.currentTarget;
+    // The icon and the hint share one flight, including the asynchronous AI check.
+    const retry=!!reopen&&action==='replace';
+    if(retry&&checkingRestart)return;
+    if(retry)checkingRestart=true;
+    try{if(!await api.memberUI.allow(event,button,needsAI))return;}
+    finally{if(retry)checkingRestart=false;}
+    if(action!==(button===help?row.helpAction:row.action)||busy||unavailable)return;
    }
-   if(module==='interaction'&&!service.selected?.interaction&&!await globalThis.XAssistantEntry?.searchEnabled())await globalThis.XAssistantHomeTimeline?.rememberCurrent();
-   const next=await api.call({kind:'SERVICE_SET',selected:{[module]:!service.selected?.[module]},account:self()});
-   delete commandIssues[module];merge(next);
-  },module);
-  focus.onclick=()=>act(()=>api.call(commandIssues[module]?.code==='POST_LIBRARY_EMPTY'?{kind:'OPEN_PANEL',section:'library'}:{kind:'SERVICE_FOCUS',module}));
+   return act(async()=>{
+    if(action==='library')return api.call({kind:'OPEN_PANEL',section:'library'});
+    if(action==='inspect')return api.call({kind:'SERVICE_FOCUS',module});
+    if(action==='replace'||action==='review'){
+     const matches=()=>account&&account===self()&&account===service.account;
+     if(!matches())throw Error('请在原账号登录后恢复');
+     if(action==='review'&&!await api.review(module,account))return;
+     if(!switchedOn(module))return;
+     if(!matches()||!token||token!==service.workers?.[module]?.token)throw Error('工作页已变化，请核对后再点');
+     restarting=module;render();
+     try{
+      const next=await P.reopenWorker(extra=>api.call({kind:'SERVICE_REPLACE_WORKER',module,account,token,...extra}));
+      if(next)merge(next);
+     }
+     finally{restarting=null;}
+     return;
+    }
+    if(action!=='start'&&action!=='stop')return;
+    const on=action==='start';
+    if(on===switchedOn(module))return;
+    if(on&&!account)throw Error(missingProfile);
+    if(on&&module==='interaction'&&!await globalThis.XAssistantEntry?.searchEnabled())await globalThis.XAssistantHomeTimeline?.rememberCurrent();
+    if(on?account!==self():account!==service.account)throw Error('登录账号已变化，请刷新页面后重试');
+    const next=await api.call({kind:'SERVICE_SET',module,on,account});
+    delete commandIssues[module];merge(next);
+   },module);
+  };
+  selection.onclick=event=>invoke(event,row.action);
+  if(reopen){
+   reopen.type='button';reopen.className='ds-reopen';reopen.hidden=reopen.disabled=true;
+   reopen.setAttribute('aria-describedby',issue.id);
+   api.memberUI.guard(reopen);
+   // Keep the original trusted event. Never proxy via .click() or toggle the module.
+   reopen.onclick=event=>row.action==='replace'&&invoke(event,'replace');
+   section.append(reopen);
+  }
+  help.onclick=event=>invoke(event,row.helpAction);
+  focus.onclick=()=>!focus.disabled&&act(()=>api.call(commandIssues[module]?.code==='POST_LIBRARY_EMPTY'?{kind:'OPEN_PANEL',section:'library'}:{kind:'SERVICE_FOCUS',module}));
   rows[module]=row;
  }
- function merge(value){if(value&&(!Number.isFinite(value.revision)||!Number.isFinite(service.revision)||value.revision>=service.revision))service=value;render();}
+ function merge(value){
+  if(value&&(!Number.isFinite(value.revision)||!Number.isFinite(service.revision)||value.revision>=service.revision)){
+   // A failure reported in this tab belongs to one worker, not to the next
+   // one created by a watchdog or a restart initiated on another X page.
+   for(const module of Object.keys(actionErrors)){
+    const old=service.workers?.[module],next=value.workers?.[module];
+    if(service.enabled!==value.enabled||service.selected?.[module]!==value.selected?.[module]||
+       ['token','tabId','status','code'].some(k=>old?.[k]!==next?.[k]))delete actionErrors[module];
+   }
+   service=value;
+  }
+  render();
+ }
  async function act(fn,module){
   if(!loaded||busy||unavailable)return;busy=true;message='';if(module)delete actionErrors[module];render();
   try{await globalThis.XAssistantWorkspace.ready;await fn();}
   catch(error){
-   // An unavailable posting library is a posting prerequisite, not a failed
-   // master switch. Never change module selection or enable copy to hide it.
+   // Only the posting key reports a missing posting prerequisite.
    if(error.code==='POST_LIBRARY_EMPTY')commandIssues.posting={code:error.code,message:error.message};
    else if(module&&error.code!=='EXTENSION_CONTEXT_INVALIDATED')actionErrors[module]=error.message||'操作未完成，请稍后重试';
    else message=error.message||'操作未完成，请稍后重试';
@@ -68,99 +114,115 @@
   finally{busy=false;render();}
  }
  function render(){
-  const postingWorking=P.isModuleWorking('posting',Date.now()),enabled=!!service.enabled;
-  const optional=['interaction','notifications','followback'].filter(module=>service.selected?.[module]===true);
-  const postingSelected=service.selected?.posting===true,working=postingSelected&&postingWorking||optional.length>0;
-  root.dataset.workspace='managed';root.dataset.running=String(enabled&&working);root.dataset.serviceEnabled=String(enabled);
+  const ready=!!self();
+  if(root.dataset.accountReady!==String(ready))root.dataset.accountReady=String(ready);
+  if(ready)for(const name of Object.keys(actionErrors))if(actionErrors[name]===missingProfile)delete actionErrors[name];
+  const active=Object.keys(names).filter(switchedOn),enabled=active.length>0;
+  root.dataset.workspace='managed';root.dataset.running=String(active.some(module=>P.isModuleWorking(module,Date.now())));root.dataset.serviceEnabled=String(enabled);
   // A slow HELLO / SERVICE_GET is not evidence of an enabled or disabled service.
   // Surface the wait from our existing render clock; never retry a start on timeout.
   const slow=!loaded&&Date.now()-connectStartedAt>=CONNECT_TIMEOUT_MS;
-  master.title=enabled?'关闭灯神':'开启灯神';master.setAttribute('aria-label',master.title);master.setAttribute('aria-checked',String(enabled));master.disabled=!loaded||busy||!!unavailable||!enabled&&!self();
-  setText(summary,unavailable?'控制台不可用 · 请刷新页面或重新加载扩展':slow?'扩展后台未响应，未确认任务已启动。请刷新页面或重新加载扩展。':!loaded?'正在连接控制台':!enabled?'点击开启灯神':service.trial?'单轮诊断 · 不执行发帖':working?'已开启 · 工作页由插件管理':'已开启 · 请选择模块');
+  const paid=api.memberUI.paid();
+  setText(summary,unavailable?'控制台不可用 · 请刷新页面或重新加载扩展':slow?'扩展后台未响应，未确认任务已启动。请刷新页面或重新加载扩展。':!loaded?'正在连接控制台':!enabled?(paid?'点击图标开启对应模块':api.memberUI.hint()):service.trial?'单轮诊断 · 不执行发帖':active.map(m=>names[m]).join('、')+'已开启');
   const problems=[];
   for(const module of Object.keys(names)){
-   const row=rows[module],state=states[module]||{},worker=service.workers?.[module]||{},selected=service.selected?.[module]===true;
+   const row=rows[module],state=states[module]||{},worker=service.workers?.[module]||{},selected=switchedOn(module);
    row.section.hidden=false;row.section.dataset.selected=String(selected);
-   row.selection.disabled=!loaded||busy||!!unavailable;
+   const locked=!paid&&!selected;
+   row.selection.disabled=locked||!loaded||busy||!!unavailable;
+   if(selected)delete commandIssues[module];
    const copyIssue=module==='posting'&&commandIssues.posting;
-   row.focus.disabled=(!Number.isInteger(worker.tabId)&&!copyIssue)||busy||!!unavailable;
-   row.focus.title=copyIssue?'打开发帖文案库':'查看'+names[module]+'工作页';
+   row.focus.disabled=locked||(!Number.isInteger(worker.tabId)&&!copyIssue)||busy||!!unavailable;
+   row.focus.title=locked?api.memberUI.hint():copyIssue?'打开发帖文案库':'查看'+names[module]+'工作页';
    row.focus.dataset.actionLabel=row.focus.title;
    const working=P.isModuleWorking(module,Date.now());
    const trialSkipped=Boolean(service.trial&&!['interaction','notifications'].includes(module));
    const blocked=['blocked','missing','error'].includes(worker.status)||uncertain(state);
-   const waiting=state.active&&['waiting','paused_waiting'].includes(state.phase);
    const activity=state.activity,now=Date.now();
    const timeKnown=Number.isFinite(activity?.at)&&(!activity.runId||activity.runId===state.runId);
-   const waitUntil=Math.max(waiting&&Number.isFinite(state.nextAt)?state.nextAt:0,timeKnown&&Number.isFinite(activity.until)?activity.until:0);
    const staleSince=P.workerStaleSince(worker,state);
    const stalled=enabled&&selected&&working&&!trialSkipped&&!blocked&&worker.status!=='retrying'&&staleSince>0&&now-staleSince>=P.WORKER_STALE_MS;
    const recent=state.lastIssue,step=timeKnown?activity.step:'等待工作页就绪';
    const queuedFollowbackRestart=module==='followback'&&worker.followbackRestart===true&&enabled&&selected;
-   let label=queuedFollowbackRestart||worker.restartAt?'等待重启':trialSkipped?'本次不测':!selected?'未启用':!enabled?'待命':!working?'休息中':['followback','interaction'].includes(module)&&uncertain(state)?'核对中':blocked?'待处理':stalled?'无进展':state.active?(waiting||waitUntil>now?'等待中':'运行中'):worker.status==='retrying'?'稍后重试':worker.status==='starting'?'准备中':module==='followback'?'未运行':'等待中';
+   const indicator=P.moduleIndicator(module,service,state,ai[module],now);
+   const failedStart=!selected&&(actionErrors[module]||copyIssue);
+   const visual=failedStart?'fault':indicator.visual;
+   let label=failedStart?'未能启动':indicator.label;
    if(state.active&&(!enabled||!working||!selected))label='收尾中';
    if(copyIssue&&!state.active&&!blocked)label='待文案';
-   setText(row.lamp,label);row.lamp.dataset.state=blocked||stalled?'warn':state.active?'on':enabled&&selected&&working&&!trialSkipped?'wait':'off';
-   const deadline=worker.restartAt?String(worker.restartAt):state.active&&waitUntil>now?String(waitUntil):enabled&&selected&&Number.isFinite(worker.retryAt)?String(worker.retryAt):'';
+   setText(row.lamp,label);row.lamp.dataset.state={idle:'off',working:'on',waiting:'wait',fault:'warn'}[visual];
+   const deadline=indicator.until>now?String(indicator.until):'';
    if(row.section.dataset.nextAt!==deadline)row.section.dataset.nextAt=deadline;
    const info=[];
    if(restarting===module)info.push('正在重开'+names[module]+'工作页…');
    if(actionErrors[module])info.push(actionErrors[module]);
-   if(copyIssue)info.push(copyIssue.message+'；点击发帖图标打开文案库');
-   if(queuedFollowbackRestart)info.push('回关稍后自动重开：'+(worker.error||'工作页异常'));
-   else if(blocked)info.push(uncertain(state)?(module==='followback'?'仅在当前页核对回关结果；如未显示该账号，请打开工作页定位，不会自动滚动或重复关注':module==='interaction'?'互动回复最多核对 30 秒；超时跳过并保留记录，不会重发':'发送结果待核对，不会重发'):worker.status==='missing'?'工作页不可用（原标签页已移除或替换）':worker.error||'工作页需要处理');
-   else if(stalled)info.push('已 '+Math.floor((now-staleSince)/1000)+' 秒无进展：'+step);
-   else if(worker.status==='retrying'&&worker.error)info.push('稍后重试：'+worker.error);
-   else if(!state.active&&state.error)info.push('停止原因：'+state.error);
-   // Deferred coverage and skips are real records, not stopped workers. Keep
-   // full diagnostics available without presenting a previous run as a new alarm.
-   const deferred={PROFILE_VIEWPORT_PENDING:'资料页位置待复核，未检查项保留',THREAD_COMMENTS_PENDING:'评论未全部显示，按单帖补查',THREAD_COMMENTS_FOLDED:'X 折叠了部分回复，未展开，按单帖补查',TARGET_SKIPPED_UNSENT:'目标未核对，已跳过且未发送',LIKE_TARGET:'回复已确认，未核实点赞目标'};
+   if(copyIssue)info.push(copyIssue.message);
+   if(selected||uncertain(state)){
+    if(worker.manualRateUntil>now)info.push('新工作页已就绪，平台限流结束后继续');
+    else if(queuedFollowbackRestart)info.push('回关稍后自动重开：'+(worker.error||'工作页异常'));
+    else if(blocked){
+     if(uncertain(state))info.push(module==='followback'?'仅在当前页核对回关结果；如未显示该账号，请打开工作页定位，不会自动滚动或重复关注':module==='interaction'?'互动回复最多核对 30 秒；超时跳过并保留记录，不会重发':'发送结果待核对，不会重发');
+     else if(!actionErrors[module])info.push(worker.status==='missing'?'原工作页已移除，点击重开':worker.error||state.error||'请先查看原工作页，确认没有草稿或弹窗后再重开');
+    }
+    else if(stalled)info.push('已 '+Math.floor((now-staleSince)/1000)+' 秒无进展：'+step);
+    else if(worker.status==='retrying'&&worker.error)info.push('稍后重试：'+worker.error);
+    else if(indicator.aiRetry)info.push('AI 请求重试：'+ai[module].error);
+    else if(visual==='fault'&&!state.active&&state.error)info.push('停止原因：'+state.error);
+   }
+   // beginState retains lastIssue for diagnostics. Do not present a previous
+   // run's timeout (or an already superseded skip) as a live alarm.
    const history=recent?.runId&&(!state.active||recent.runId!==state.runId);
-   const needsReview=recent?.code==='SEND_UNKNOWN'||uncertain(state);
-   const pending=deferred[recent?.code];
-   const quiet=!info.length&&!needsReview&&(!!history||!!pending);
-   const diagnostic=recent?.message?stamp(recent.at)+' '+(recent.code?'['+recent.code+'] ':'')+recent.message+(recent.targetId?' · '+recent.targetId:''):'';
-   if(diagnostic)info.push(history&&!needsReview?'上轮记录：'+diagnostic:quiet?'本轮提示：'+(pending||recent.message)+' · '+stamp(recent.at):'上次异常 '+diagnostic);
+   const skip=['FOLLOWBACK_REVIEW_TIMEOUT','INTERACTION_REVIEW_TIMEOUT'].includes(recent?.code);
+   const coverage=module==='notifications'&&['THREAD_COMMENTS_PENDING','THREAD_COMMENTS_FOLDED'].includes(recent?.code);
+   const superseded=(skip||coverage)&&(state.receipt?.at>recent.at||timeKnown&&activity.at>recent.at);
+   const noteCodes=['PROFILE_VIEWPORT_PENDING','THREAD_COMMENTS_PENDING','THREAD_COMMENTS_FOLDED','TARGET_SKIPPED_UNSENT','LIKE_TARGET'];
+   const quiet=!info.length&&!uncertain(state)&&(skip||noteCodes.includes(recent?.code));
+   const diagnostic=selected&&!history&&!superseded&&recent?.message?
+    stamp(recent.at)+' '+(recent.code?'['+recent.code+'] ':'')+recent.message+(recent.targetId?' · '+recent.targetId:''):'';
+   if(diagnostic&&coverage){
+    if(quiet&&visual==='working')info.push('部分评论待补查');
+   }else if(diagnostic)info.push(quiet?'本轮提示：'+recent.message:'本轮记录：'+diagnostic);
    const reason=info.join('；');
    row.issue.dataset.tone=quiet?'note':'warning';
    row.issue.dataset.actionFeedback=String(restarting===module||!!actionErrors[module]);
-   // 报错时点图标 = 关闭原标签页并重开工作页；平台限流冷却期间除外。
-   const limited=(worker.retryReason==='rate_limit'||['RATE_LIMIT','FOLLOW_RATE_LIMIT'].includes(worker.code))&&Number(worker.retryAt)>now;
-   const retryingFault=worker.status==='retrying'&&!!worker.error&&!limited;
-   const stoppedFault=!state.active&&!!state.error&&['running','stopped'].includes(worker.status);
-   const wantsRecovery=enabled&&selected&&!trialSkipped&&(blocked||!!worker.restartAt||stalled||worker.code==='RECOVERY_EXHAUSTED'||retryingFault||stoppedFault);
-   row.action=copyIssue?'library':queuedFollowbackRestart&&limited?'toggle':uncertain(state)?(['followback','interaction'].includes(module)?(wantsRecovery?'replace':'inspect'):'review'):wantsRecovery?'replace':'toggle';
-   const hint=row.action==='replace'&&!limited?'点图标：关闭原标签页并重开工作页':row.action==='review'&&enabled&&selected?'点图标核对结果，确认后关闭原标签页并重开':'';
-   const shown=[reason,hint].filter(Boolean).join('；');
-   row.issue.hidden=!shown;setText(row.detail,shown);row.detail.title=quiet?diagnostic:shown;
-   const actionLabel=row.action==='library'?'打开发帖文案库':row.action==='review'?'核对'+names[module]+'结果':
-    row.action==='inspect'?'查看'+names[module]+'待核对工作页':row.action==='replace'?'恢复'+names[module]+'：关闭原标签页并重开工作页':(selected?'关闭':'开启')+names[module]+'模块';
-   row.selection.setAttribute('role',row.action==='toggle'?'switch':'button');
-   if(row.action==='toggle')row.selection.setAttribute('aria-checked',String(selected));else row.selection.removeAttribute('aria-checked');
+   const restart=paid&&selected&&!service.trial&&(visual==='waiting'||visual==='fault');
+   const review=uncertain(state)&&['posting','notifications'].includes(module);
+   row.action=locked?null:restart?(review?'review':'replace'):selected?'stop':'start';
+   row.helpAction=locked?null:restart?'stop':copyIssue?'library':!selected&&uncertain(state)?(review&&paid?'review':'inspect'):null;
+   const actionLabel=locked?names[module]+' · '+api.memberUI.hint():restart?(review?'核对后重开':'重开')+names[module]+'工作页':(selected?'关闭':'开启')+names[module]+'模块';
+   const helpLabel={library:'打开文案库',inspect:'查看工作页',review:'核对结果',stop:'停止本模块'}[row.helpAction];
+   row.help.hidden=!helpLabel;row.help.disabled=!helpLabel||busy||!!unavailable;
+   setText(row.help,helpLabel||'');
+   row.help.title=restart?'停止'+names[module]+'模块':helpLabel||'';
+   row.issue.hidden=!reason&&!helpLabel;setText(row.detail,reason);row.detail.title=quiet?diagnostic:reason;
+   row.selection.toggleAttribute('data-ds-locked',locked);
+   row.selection.setAttribute('role',restart?'button':'switch');
+   if(restart)row.selection.removeAttribute('aria-checked');
+   else row.selection.setAttribute('aria-checked',String(selected));
    row.selection.setAttribute('aria-label',actionLabel);
-   row.selection.title=[actionLabel,row.action==='toggle'&&!enabled?'总开关关闭':label,reason].filter(Boolean).join(' · ');
-   const inUse=enabled&&selected&&working&&!trialSkipped;
-   const aiFault=module!=='followback'&&ai[module]?.error&&ai[module]?.retrying;
-   const recentFault=recent?.message&&!history&&!pending&&Number.isFinite(recent.at)&&(!timeKnown||recent.at>=activity.at);
-   const canSignalRecovery=wantsRecovery&&!uncertain(state)&&!reviewBeforeRecovery.has(worker.code)&&
-    !(worker.retryReason==='rate_limit'&&Number(worker.retryAt)>now);
-   const recoverySignal=inUse&&(stalled||canSignalRecovery||worker.code==='RECOVERY_EXHAUSTED');
-   const errorSignal=copyIssue||uncertain(state)||actionErrors[module]||
-    inUse&&(blocked||worker.restartAt||worker.status==='retrying'&&worker.error||!state.active&&state.error||recentFault||aiFault);
-   row.section.dataset.signal=recoverySignal?'stalled':errorSignal?'error':inUse?'running':'off';
+   const caption=locked?actionLabel:names[module]+' · '+(restarting===module?'正在重开':restart?(review?'核对后重开':'点击重开'):label);
+   if(row.reopen){
+    row.reopen.hidden=row.action!=='replace';
+    row.reopen.disabled=row.reopen.hidden||row.selection.disabled;
+    setText(row.reopen,caption);
+   }
+   if(row.section.dataset.caption!==caption)row.section.dataset.caption=caption;
+   row.selection.title=[actionLabel,label,reason].filter(Boolean).join(' · ');
+   row.section.dataset.signal=stalled?'stalled':restart||failedStart?'error':selected?'running':'off';
+   if(row.section.dataset.visual!==visual)row.section.dataset.visual=visual;
+
    row.section.title=reason||(state.active&&timeKnown?'当前步骤：'+step:label);
-   if(module!=='followback'&&enabled&&selected&&ai[module]?.error&&ai[module]?.retrying)problems.push(names[module]+'正在重试 AI 请求');
+   if(indicator.aiRetry)problems.push(names[module]+'正在重试 AI 请求');
   }
   const note=unavailable||message||Object.values(actionErrors).join(' · ')||problems.join(' · ');notices.hidden=!note;setText(notices,note);
   root.dataset.consoleFault=String(Boolean(unavailable||message||slow));
-  master.title=note||summary.textContent;
+  const title='打开灯神控制台 · '+(note||summary.textContent||'读取中…');
+  if(footer.firstElementChild.title!==title)footer.firstElementChild.title=title;
  }
- master.onclick=event=>event?.detail>1?Promise.resolve():act(async()=>{
-  if(!service.enabled&&!self())throw Error('请先登录 X 并等待账号加载完成');
-  if(!service.enabled&&service.selected?.interaction&&!await globalThis.XAssistantEntry?.searchEnabled())await globalThis.XAssistantHomeTimeline?.rememberCurrent();
-  merge(await api.call({kind:'SERVICE_SET',enabled:!service.enabled,account:self()}));
- });
- footer.querySelector('[data-a="settings"]').onclick=()=>act(()=>api.call({kind:'OPEN_PANEL',section:'overview'}));
+ footer.querySelector('[data-a="settings"]').onclick=e=>{
+  globalThis.DengshenMotion?.remember(e.currentTarget);
+  return act(()=>api.call({kind:'OPEN_PANEL',section:'analytics'}));
+ };
  footer.querySelector('[data-a="logs"]').onclick=()=>act(()=>api.call({kind:'OPEN_PANEL',section:'logs'}));
  chrome.storage.onChanged.addListener((changes,area)=>{
   if(area!=='local')return;

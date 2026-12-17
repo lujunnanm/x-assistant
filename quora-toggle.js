@@ -29,7 +29,9 @@
   pending.add(key);
   try{
    if(!await runtime.memberUI?.allow(event,entry.button)||closed||!entry.button.isConnected||url!==location.href)return;
-   entry.busy=true;entry.seq++;show(entry,'busy','正在读取 Quora 正文和媒体附件');
+   for(const e of entries.values())if(e.row.id.key===key){
+    e.busy=true;e.seq++;show(e,'busy','正在读取 Quora 正文和媒体附件');
+   }
    const row=await expand(initial);
    if(closed||url!==location.href||row.id.key!==key)throw Error('页面已变化，请在目标帖子重新点击「+」');
    const result=await runtime.memberUI.collect('QUORA_REWRITE_ADD',read(row));
@@ -41,7 +43,10 @@
    }
   }catch(error){
    for(const e of entries.values())if(e.row.id.key===key)show(e,'error','未入库：'+error.message);
-  }finally{entry.busy=false;pending.delete(key);}
+  }finally{
+   for(const e of entries.values())if(e.row.id.key===key)e.busy=false;
+   pending.delete(key);
+  }
  }
  function insertionPoint(row){
   // A translated byline can clip everything after the date. Place the
@@ -56,17 +61,23 @@
  function scan(){
   timer=null;if(closed)return;
   const added=[],seen=new Set();
-  for(const row of find()){
-   const anchor=insertionPoint(row);
+  for(const row of find())for(const anchor of [insertionPoint(row),row.footer]){
+   if(!anchor?.isConnected)continue;
    // One target per insertion point; independent question and answer actions
    // have different anchors even inside the same visible card.
    if(seen.has(anchor))continue;seen.add(anchor);
    const old=entries.get(anchor);
-   if(old?.row.id.key===row.id.key&&old.button.isConnected&&old.button.parentElement===anchor.parentElement){old.row=row;continue;}
+   if(old?.row.id.key===row.id.key&&old.button.isConnected&&old.button.parentElement===anchor.parentElement){
+    old.row=row;
+    if(old.button.hidden)old.button.hidden=false;
+    if(old.button.style.display==='none')old.button.style.removeProperty('display');
+    continue;
+   }
    old?.button.remove();
    if(anchor.nextElementSibling?.matches(selector))anchor.nextElementSibling.remove();
    const button=document.createElement('button');
-   button.type='button';button.className='x-assistant-copy-post sacred-quora-copy';button.setAttribute(attr,'');
+   button.type='button';button.className='x-assistant-copy-post sacred-quora-copy notranslate';button.setAttribute(attr,'');
+   button.dataset.quoraPlacement=anchor===row.footer?'action':'primary';
    const entry={row,button,seq:0,busy:false};entries.set(anchor,entry);
    button.translate=false;runtime.memberUI?.guard?.(button);
    show(entry,'ready');button.addEventListener('click',event=>collect(event,entry));anchor.after(button);added.push(entry);
@@ -76,10 +87,19 @@
  }
  const schedule=()=>{if(!closed&&timer===null)timer=setTimeout(scan,120);};
  const observer=new MutationObserver(changes=>{
-  if(changes.some(x=>!x.target.closest?.(selector)&&
-    (x.type==='attributes'||x.removedNodes.length||[...x.addedNodes].some(n=>!n.matches?.(selector)))))schedule();
+  if(changes.some(x=>{
+   if(x.type==='attributes'){
+    if(x.attributeName==='class'||x.attributeName==='style'){
+     return x.target===document.documentElement||x.target.matches(selector+',a.post_timestamp,.qu-zIndex--action_bar,.qu-userSelect--text')||
+       x.target.closest('.q-click-wrapper')&&/translat|display\s*:\s*none/i.test((x.target.getAttribute(x.attributeName)||'')+' '+x.oldValue);
+    }
+    return true;
+   }
+   return !x.target.closest?.(selector)&&(x.removedNodes.length||[...x.addedNodes].some(n=>!n.matches?.(selector)));
+  }))schedule();
  });
- observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['href','aria-hidden','hidden','inert','data-src','data-srcset','srcset']});
+ observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeOldValue:true,
+  attributeFilter:['href','aria-hidden','hidden','inert','data-src','data-srcset','srcset','class','style','lang']});
  const onStorage=(changes,area)=>{if(area==='local'&&changes[scope])void refresh([...entries.values()]);};
  globalThis.chrome?.storage?.onChanged?.addListener(onStorage);
  window.addEventListener('pageshow',schedule);

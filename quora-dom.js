@@ -102,6 +102,14 @@
    const block=node.closest(TRUNCATED)||node.closest('.q-text');
    candidates.add(block&&section.contains(block)&&!block.contains(stamp)&&!block.querySelector(TITLE)?block:node);
   }
+  // Some translators use display:contents, or replace the rich-text span
+  // with translated paragraphs. The enclosing text block still owns the media.
+  if(!candidates.size&&stamp){
+   for(const node of section.children){
+    if(node===header||!node.matches('.q-text')||!live(node)||node.contains(stamp))continue;
+    if(visible(node,'p').length&&text(node))candidates.add(node);
+   }
+  }
   return [...candidates].filter(n=>![...candidates].some(parent=>parent!==n&&parent.contains(n)));
  }
  function matchesDetail(id){
@@ -138,18 +146,64 @@
   if(id.type!=='post'||!body&&!heading&&!mediaNodes(section,card).some(n=>n.tagName!=='IMG'||mediaFor(n)))return null;
   return {card,body,id,anchor,title:text(heading),mediaRoot:section};
  }
+ // Translation extensions can replace a linked byline with plain text, or
+ // hide the original timestamp and render a second copy. Do not treat its
+ // visibility as proof of the post identity. Never bind a different permalink.
+ const boundDetails=new WeakMap();
+ function translatedDetail(card,bar){
+  const here=known();
+  if(here?.type!=='post'||!matchesDetail(here))return null;
+  const stamps=list(card,STAMP).filter(n=>!n.closest(FOREIGN_MEDIA));
+  if(stamps.some(a=>href(a)?.key!==here.key))return null;
+  const sections=[...card.children].filter(n=>live(n)&&!n.contains(bar)&&n.querySelector(BODY+',.q-text p'));
+  if(sections.length!==1)return null;
+  const section=sections[0],header=section.firstElementChild;
+  if(!header||!stamps.every(a=>section.contains(a)))return null;
+  const bits=postBody(section,stamps[0]||header);
+  if(bits.length!==1||header.contains(bits[0]))return null;
+  const body=bits[0];
+  const heading=styledTitle(section,body,n=>header.contains(n)||n.contains(header));
+  if(!stamps.length){
+   const links=list(header,'a[href]');
+   if(links.some(a=>href(a)&&href(a).key!==here.key))return null;
+   const profile=new URL(here.url).pathname.match(/^(\/profile\/[^/]+)\//i)?.[1];
+   const owner=profile&&links.some(a=>S.site(a.href)&&a.pathname.replace(/\/$/,'')===profile);
+   const translated=document.documentElement.matches('.translated-ltr,.translated-rtl,[lang^="zh"]')||section.querySelector('font[style*="vertical-align"]');
+   if(boundDetails.get(card)!==here.key&&!(translated&&owner&&heading&&visible(document,BAR).length===1))return null;
+  }
+  return {card,body,id:here,anchor:header,title:text(heading),mediaRoot:section};
+ }
  // Unmarked feeds and profile detail pages share an action bar. Scope each
  // timestamp to its own card; never pair a sidebar, comment or neighbouring post.
  function nativePost(bar){
   const card=bar.parentElement?.closest('.q-click-wrapper,article,[role="article"]');
   if(!card||card.closest(POST+','+ANSWER)||visible(card,ANSWER+','+POST).length)return null;
   const stamps=visible(card,STAMP);
-  if(stamps.length!==1||visible(card,BAR).length!==1)return null;
+  if(visible(card,BAR).length!==1)return null;
   if(href(stamps[0])?.type==='answer'&&visible(card,ANSWER_ACTION).length)return null;
-  const intro=[...card.children].find(n=>n.contains(stamps[0])&&!n.contains(bar));
-  if(!intro)return null;
-  const bodies=postBody(intro,stamps[0]);
-  return bodies.length?post(card,intro,true,bodies):post(card,card,true);
+  const intro=stamps.length===1&&[...card.children].find(n=>n.contains(stamps[0])&&!n.contains(bar));
+  let row=null;
+  if(intro){
+   const bodies=postBody(intro,stamps[0]);
+   row=bodies.length?post(card,intro,true,bodies):post(card,card,true);
+  }
+  if(!row)row=translatedDetail(card,bar);
+  if(row?.id.type==='post'&&known()?.key===row.id.key){
+   boundDetails.set(card,row.id.key);
+   // On the native detail layout the inner date is rewritten by translation.
+   // Put the button beside the author block, not inside the rewritten sentence.
+   const head=row.mediaRoot.firstElementChild;
+   if(head?.matches('.q-flex')&&head.contains(row.anchor)&&head.firstElementChild?.matches('div.q-box')){
+    row.anchor=head.firstElementChild;
+   }
+   // Keep a second entry point on long detail pages, outside the translated
+   // byline. Insert next to the whole voting group, never inside its buttons.
+   const vote=bar.querySelector('.puppeteer_test_votable_upvote_button');
+   const group=vote?.closest('.q-flex.qu-alignItems--center');
+   const lane=group&&bar.contains(group)?[...group.children].find(n=>n.contains(vote)):null;
+   row.footer=lane||vote;
+  }
+  return row;
  }
  function question(title){
   if(!live(title)||title.closest(ANSWER+','+POST+',[data-testid="post-content"]'))return null;

@@ -95,7 +95,7 @@ async function publicStatus(options,showBilling=false){
  const {token,tokenExp,card,...state}=await membership.status(options);
  if(showBilling&&refunded(state))await payment.retireClaim(state).catch(()=>{});
  // Only the top-level billing UI needs payment or refund details.
- if(!showBilling){delete state.refunded;delete state.source;delete state.cardStatus;delete state.waffoStatus;delete state.passType;delete state.subscription;}
+ if(!showBilling){delete state.cardSupport;delete state.refunded;delete state.source;delete state.cardStatus;delete state.waffoStatus;delete state.passType;delete state.subscription;}
  return state;
 }
 export async function proRequest(msg,sender,readRows){

@@ -41,6 +41,12 @@ export function createMemberClient({identity=browserIdentity,fetchFn=fetch,now=D
     !(source==='card'?status===cardStatus:source==='waffo'?status===waffoStatus:source===null&&status==='unbound')||
     (refunded===true&&(status!=='expired'||source!=='waffo')))throw reason('LICENSE_RESPONSE');
   const state={status,expiresAt,source,cardStatus,waffoStatus};
+  const lookup=result.cardSupport;
+  if(source==='card'&&['active','suspended','expired'].includes(status)&&
+     typeof lookup?.ref==='string'&&/^DS-[A-F0-9]{8}-[A-F0-9]{8}$/.test(lookup.ref)&&
+     typeof lookup.tail==='string'&&/^[A-F0-9]{4}$/.test(lookup.tail)){
+   state.cardSupport={ref:lookup.ref,tail:lookup.tail};
+  }
   if(['monthly','trial','subscription'].includes(result.passType))state.passType=result.passType;
   if(result.subscription!=null){
    const {state:billing,paidUntil}=result.subscription;

@@ -1,7 +1,8 @@
 // Stable visible Quora permalinks, shared by the collector and background.
 (()=>{
  const languageHosts=new Set(['www','en','es','fr','de','it','pt','ja','hi','id','ar','bn','mr','ta','te','nl','sv','da','fi','no','pl','he','tr','ml','gu','kn','zh']);
- const blockedHosts=new Set(['help','business','company','engineering','ads','privacy','support','status','developers','blog','email','careers','cdn','m']);
+ const blockedHosts=new Set(['help','business','company','engineering','ads','privacy','support','status','developers','blog','email','careers','cdn']);
+ const feedTabs=new Set(['answers','posts','questions','followers','following','spaces','shares','edits','activity','contributions','contributors','about','log','stats','profile','highlights']);
  const routes=new Set(['answer','about','account','admin','bookmarks','business','careers','community','following','feed','login','logout','messages','notifications','onboarding','people','policies','privacy','profile','q','search','settings','sign-up','spaces','topic','unanswered','write','www']);
  const answerParts=new Set(['answer','respuesta','antwort','réponse','risposta','resposta','回答','उत्तर','jawaban']);
  const photoHosts=new Set(['qph.cf2.quoracdn.net','qph.fs.quoracdn.net','qph.quoracdn.net']);
@@ -12,7 +13,7 @@
  }
  function host(value){
   const u=safe(value);if(!u)return null;
-  if(u.hostname==='quora.com')return {u,main:true,name:'www.quora.com'};
+  if(u.hostname==='quora.com'||u.hostname==='m.quora.com')return {u,main:true,name:'www.quora.com'};
   const prefix=/^([a-z0-9-]+)\.quora\.com$/.exec(u.hostname)?.[1];
   return prefix&&!blockedHosts.has(prefix)?{u,main:languageHosts.has(prefix),name:u.hostname}:null;
  }
@@ -26,9 +27,9 @@
   let type,question=null;
   if(open&&pieces.length===3&&answerParts.has(second.toLowerCase())){
    type='answer';question='https://'+info.name+'/'+encodeURIComponent(first);
-  }else if(pieces.length===3&&(kind==='q'||kind==='profile')&&!routes.has(pieces[2].toLowerCase())){
+  }else if(pieces.length===3&&(kind==='q'||kind==='profile')&&!routes.has(pieces[2].toLowerCase())&&!feedTabs.has(pieces[2].toLowerCase())){
    type='post';
-  }else if(open&&pieces.length===1){
+  }else if(open&&pieces.length===1&&(info.main||!feedTabs.has(kind))){
    type=info.main?'question':'post';
   }else return null;
   const url='https://'+info.name+'/'+pieces.map(encodeURIComponent).join('/');

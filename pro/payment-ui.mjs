@@ -3,6 +3,7 @@ import {paymentError,paymentMessage,refunded} from './payment.mjs';
 import {expectedCatalog,planFor} from './environment.mjs';
 import {sendAuthorizationMessage} from '../workbench/grok-connection.mjs';
 import {createCountdown} from '../panel/countdown.mjs';
+import {supportInstallId} from './browser-identity.mjs';
 
 const accounts={unbound:'当前浏览器尚未开通',active:'当前浏览器已开通',expired:'会员已到期',suspended:'会员已停用',revoked:'授权已作废',other_install:'已绑定其他用户资料',unavailable:'暂时无法连接授权服务'};
 const date=ts=>new Date(ts).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'UTC'})+' UTC';
@@ -14,6 +15,52 @@ const recurring=p=>p?.billing==='monthly';
 const monthlyCard=p=>!recurring(p)&&!oneDay(p);
 const amount=p=>p.currency==='CNY'?'¥'+(p.cents/100):'US$'+(p.cents/100).toFixed(2);
 const planTitle=p=>recurring(p)?'连续包月':oneDay(p)?'1 天体验卡':'30 天月卡';
+function createSupportNumber(host){
+ const label=document.createElement('span'),number=document.createElement('code');
+ const copy=document.createElement('button'),feedback=document.createElement('small');
+ label.textContent='浏览器编号';number.tabIndex=0;
+ copy.type='button';copy.className='secondary';copy.textContent='复制编号';
+ feedback.setAttribute('role','status');
+ host.append(label,number,copy,feedback);
+ let value=null;
+ copy.addEventListener('click',async()=>{
+  if(!value)return;
+  const id=value;
+  try{
+   await window.navigator.clipboard.writeText(id);
+   if(value===id)feedback.textContent='编号已复制，请发给客服。';
+  }catch{
+   if(value!==id)return;
+   feedback.textContent='请选中并手动复制编号。';
+   number.focus();
+   const selection=window.getSelection();
+   selection?.selectAllChildren(number);
+  }
+ });
+ return (id,card)=>{
+  label.textContent=card?'授权编号 · 激活码尾号 '+card.tail:'浏览器编号';
+  copy.textContent=card?'复制授权编号':'复制编号';
+  if(id===value&&id)return;
+  value=id;number.textContent=id||'';
+  copy.hidden=number.hidden=!id;
+  feedback.textContent=id?'':'暂时无法读取编号，请在原浏览器重新检查，或凭订单号联系客服。';
+ };
+}
+// Informational only. Never put reference prices in the checkout catalog.
+function showReferencePrices(list){
+ const price=id=>amount(planFor(id));
+ for(const [title,term,value] of [
+  ['30 天月卡','一次性付款',price('pro-30d-cny')+' 或 '+price('pro-30d-usd')],
+  ['1 天体验卡','24 小时 · 一次性付款',price('test-usd-1')],
+  ['连续包月','每月自动续费',price('pro-monthly')+'/月']
+ ]){
+  const row=document.createElement('li');
+  for(const [tag,text] of [['strong',title],['span',term],['b',value]]){
+   const part=document.createElement(tag);part.textContent=text;row.append(part);
+  }
+  list.append(row);
+ }
+}
 const cardErrors={
  SUBSCRIPTION_OPEN:'当前订阅尚未结束，请先核对自动续费状态。',
  INVALID_CARD:'激活码无效，请核对完整号码或联系发码客服。',
@@ -33,6 +80,7 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
  const $=id=>document.getElementById(id);
  const status=$(panel?'device-status':'state'),refresh=$(panel?'device-refresh':'refresh');
  const box=$('contact-support'),embedded=window.top!==window.self;
+ let updateSupportId=()=>{};
  const send=async(kind,args={})=>{
   const r=await sendAuthorizationMessage(kind,args);
   if(!r?.ok)throw Error(r?.code||'LICENSE_NETWORK');
@@ -40,9 +88,13 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
  };
  if(!embedded){
   box.innerHTML=`
-   <div class="ds-top"><strong>灯神 <i>PRO</i></strong><span class="ds-badge" id="membership-source"></span></div>
-   <div id="member-countdown" role="timer" aria-live="off" hidden></div>
-   <p id="sub-state"></p>
+   <div class="ds-member-summary">
+    <div class="ds-top"><span class="ds-badge" id="membership-source"></span></div>
+    <div id="member-countdown" role="timer" aria-live="off" hidden></div>
+    <p id="sub-state"></p>
+    <div id="support-id" class="ds-support-id" hidden></div>
+    <p id="support-prep" hidden>请使用原浏览器的编号。已付款请勿重付，也可提供订单号。</p>
+   </div>
    <p class="ds-billing-note" id="later-options" hidden></p>
    <div id="subscription-manager" hidden>
     <strong id="subscription-heading"></strong>
@@ -57,12 +109,6 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
     </div>
     <p id="cancel-result" role="status" aria-live="polite" hidden></p>
    </div>
-   <dl class="ds-benefits">
-    <div><dt>免费</dt><dd>数据分析、搜索、文案库、记录、设置、清理</dd></div>
-    <div><dt>会员</dt><dd>自动发帖、互动、回帖、回关和「+」改写</dd></div>
-   </dl>
-   <p class="ds-billing-note">AI 需自备 DeepSeek 密钥，费用另计。开通不启动任务。</p>
-   <p class="ds-billing-note" id="billing-note"></p>
    <p id="manual-notice" hidden></p>
    <details id="manual-activation" hidden>
     <summary>已有激活码？手动激活</summary>
@@ -80,7 +126,7 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
    </details>
    <div id="waffo-options" hidden>
     <div class="ds-plan-picker" id="plan-picker" hidden>
-     <div class="ds-plan-heading"><strong id="plan-heading">选择套餐</strong><span>权益相同</span></div>
+     <div class="ds-plan-heading"><strong id="plan-heading">选择套餐</strong><span>同享 PRO 权益 · Waffo 收银台</span></div>
      <div id="plan-options" role="group" aria-labelledby="plan-heading"></div>
      <div id="currency-picker" hidden>
       <div class="ds-plan-heading"><strong id="currency-heading">月卡结算币种</strong><span>同一张月卡，只需支付一次</span></div>
@@ -94,6 +140,17 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
    </div>
    <button id="subscribe" class="ds-primary" type="button" disabled hidden>购买会员卡</button>
    <p id="payment-status" role="status" aria-live="polite" hidden></p>
+   <details id="price-reference" hidden>
+    <summary>查看套餐与价格<span>暂不可付款</span></summary>
+    <ul aria-label="套餐参考价"></ul>
+    <p>仅供参考，实际价格以开通时的收银台为准。</p>
+   </details>
+   <p class="ds-billing-note" id="billing-note"></p>
+   <dl class="ds-benefits">
+    <div><dt>免费</dt><dd>数据分析、搜索、文案库、记录、设置、清理</dd></div>
+    <div><dt>PRO</dt><dd>自动发帖、互动、回帖、回关和「+」改写</dd></div>
+   </dl>
+   <p class="ds-billing-note ds-key-note">使用 AI 需自备 DeepSeek 密钥，费用另计。开通会员不会自动启动任务。</p>
    <div id="pair-transfer" hidden>
     <button id="pair-generate" class="secondary" type="button" disabled>生成换机码</button>
     <p>在新浏览器生成，仅发给管理员。15 分钟内有效，不会自动绑定。转移后点「重新检查」。</p>
@@ -103,7 +160,7 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
     </div>
     <p id="pair-message" role="status" aria-live="polite" hidden></p>
    </div>
-   <div class="ds-help"><span>灯神会员支持</span>
+   <div class="ds-help">
     <button type="button" id="support-open" aria-haspopup="dialog" aria-controls="support-dialog">
      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
       <path fill-rule="evenodd" d="M1 1h6v6H1zm1.5 1.5v3h3v-3zM9 1h6v6H9zm1.5 1.5v3h3v-3zM1 9h6v6H1zm1.5 1.5v3h3v-3z"/>
@@ -118,8 +175,38 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
     </div>
     <img id="support-qr" width="258" height="258" alt="灯神客服微信好友二维码" hidden>
     <p id="support-hint">备注「灯神」。这是好友码，不是付款码。</p>
+    <div id="dialog-id" class="ds-support-id" hidden></div>
+    <p id="support-request" hidden>请说明「会员已停用」，并发给客服原浏览器编号或订单号。无需提供完整激活码。</p>
     <p class="ds-support-mail">邮件联系 <a href="mailto:lujunnanm@protonmail.com">lujunnanm@protonmail.com</a></p>
    </dialog>`;
+  const summary=box.querySelector('.ds-member-summary');
+  const row=status.closest('.sync-row');
+  if(!panel&&row&&row.contains(refresh)){
+   summary.querySelector('.ds-top').prepend(status);
+   const actions=box.querySelector('.ds-help');
+   actions.append(refresh);summary.append(actions);row.remove();
+   const views=[$('support-id'),$('dialog-id')].map(createSupportNumber);
+   let revision=0,shown;
+   updateSupportId=async(force=false)=>{
+    const card=cardLookup();
+    if(!force&&shown===card)return;
+    shown=card;
+    const request=++revision;
+    if(!card){
+     $('dialog-id').hidden=true;
+     for(const show of views)show(null);
+    }
+    const id=card?card.ref:await supportInstallId().catch(()=>null);
+    if(disposed||request!==revision)return;
+    for(const show of views)show(id,card);
+    $('dialog-id').hidden=false;
+   };
+  }
+  const prices=$('price-reference');
+  prices.addEventListener('toggle',()=>{
+   const list=prices.querySelector('ul');
+   if(prices.open&&!prices.hidden&&!list.childElementCount)showReferencePrices(list);
+  });
   // Keep support independent of billing, including when account checks are offline.
   const support=$('support-dialog'),qr=$('support-qr');
   qr.addEventListener('error',()=>{
@@ -127,6 +214,7 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
    $('support-hint').textContent='二维码加载失败，请通过下方邮箱联系客服。';
   });
   $('support-open').addEventListener('click',()=>{
+   updateSupportId(true);
    if(!qr.hasAttribute('src')){
     qr.hidden=false;
     qr.src=new URL('./wechat.png',import.meta.url).href;
@@ -143,6 +231,12 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
  const transfer=$('pair-transfer'),generate=$('pair-generate'),pairCode=$('pair-code'),copy=$('pair-copy');
  let checkedAt=-Infinity,lastWake=-Infinity,cacheChanged=false;
  let license=null,plan=null,order='idle',busy=false,syncing=false,disposed=false,receipt=null,issue='';
+ function cardLookup(){
+  const lookup=license?.cardSupport;
+  return license?.source==='card'&&['active','expired','suspended'].includes(license.status)&&
+   typeof lookup?.ref==='string'&&/^DS-[A-F0-9]{8}-[A-F0-9]{8}$/.test(lookup.ref)&&
+   typeof lookup.tail==='string'&&/^[A-F0-9]{4}$/.test(lookup.tail)?lookup:null;
+ }
  let planRequest=0,planIssue='',catalog=[],monthly=null,acceptedPlan=null;
  let activating=false,cardIssue='',mustRecheck=false;
  let pairing=false,pairUntil=0,pairMessage='';
@@ -265,6 +359,24 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
   status.textContent=(elapsed?'本期已结束，请重新检查':accounts[license?.status]||'正在核对会员状态…')+(license?.offline?' · 等待联网核验':'');
   refresh.disabled=busy||syncing;
   if(embedded)return;
+  const suspended=license?.status==='suspended';
+  const lookup=cardLookup();
+  box.dataset.membership=elapsed?'expired':license?.status||'checking';
+  const reference=$('price-reference');
+  reference.hidden=!suspended||order!=='idle'||mustRecheck||openSubscription()||license.offline;
+  if(reference.hidden){
+   reference.open=false;
+   reference.querySelector('ul').replaceChildren();
+  }
+  $('support-prep').hidden=$('support-request').hidden=!suspended;
+  $('support-id').hidden=panel||(!suspended&&!lookup);
+  if(license)updateSupportId();
+  $('support-prep').textContent=lookup?'请勿重复付款。找不到原始激活码也可以凭授权编号核查。':
+   '请使用原浏览器的编号。已付款请勿重付，也可提供订单号。';
+  $('support-request').textContent=lookup?'请向客服提供授权编号，或提供激活码后 4 位和购买信息。无需发送完整激活码。':
+   '请说明「会员已停用」，并发给客服原浏览器编号或订单号。无需提供完整激活码。';
+  $('support-open').setAttribute('aria-label',suspended?'联系客服核查停用原因':'联系客服');
+  refresh.textContent=syncing?'正在检查…':'重新检查';
   const refund=refunded(license);
   displayRemaining(usable()?license.expiresAt:0);
   const card=active&&license.source==='card';
@@ -289,16 +401,21 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
   $('manual-notice').textContent=!active&&license?.cardStatus==='expired'?cardExpired:
    eligible()&&order!=='idle'?'核对订单中，暂不能激活。':'';
   $('manual-notice').hidden=!$('manual-notice').textContent;
-  $('membership-source').textContent=license?.offline?'等待联网核验':card?'手动激活码':openSubscription()?'Waffo · 连续包月':active?'Waffo · 不自动续费':editing?'手动激活 · 无需付款':'浏览器授权';
+  $('membership-source').textContent=license?.offline?'等待联网核验':license?.source==='card'?'手动激活码':openSubscription()?'Waffo · 连续包月':active?'Waffo · 不自动续费':license?.source==='waffo'?'Waffo 会员':editing?'手动激活 · 无需付款':'浏览器授权';
+  $('billing-note').hidden=suspended;
   $('billing-note').textContent=active?
    '已绑定当前浏览器资料，无需重购。请勿卸载或切换资料。':
    '已付款请勿重付。旧链接或插件外订单不会自动绑定，请凭订单号联系客服。';
-  $('sub-state').textContent=active?(license.offline?'上次核验的会员':card?'手动激活码':'Waffo 会员卡')+' · 权益截止 '+date(license.expiresAt)+(license.offline?(license.leaseUntil>Date.now()?'（暂时连不上服务器，可继续使用到 '+date(Math.min(license.expiresAt,license.leaseUntil))+'；请勿重复购买）':'（联网重新核验后可用，请勿重复购买）'):''):
+  $('sub-state').textContent=suspended?(lookup?'请复制授权编号发给客服，处理后点击「重新检查」。':'请将浏览器编号发给客服核查，无需提供完整激活码。处理后点击「重新检查」。'):
+   active?(license.offline?'上次核验的会员':card?'手动激活码':'Waffo 会员卡')+' · 权益截止 '+date(license.expiresAt)+(license.offline?(license.leaseUntil>Date.now()?'（暂时连不上服务器，可继续使用到 '+date(Math.min(license.expiresAt,license.leaseUntil))+'；请勿重复购买）':'（联网重新核验后可用，请勿重复购买）'):''):
    license?.status==='unavailable'||mustRecheck?'暂时无法确认会员或订单状态。请点击「重新检查」，不要重复激活或付款。':
    refund?'已全额退款，本期会员已结束。':
    license?.offline?'暂时无法同步账单，请联网后重新检查。':
    canActivate()?'激活或付款后绑定当前浏览器资料。':
-   eligible()?'会员仅绑定当前浏览器资料。':status.textContent;
+   eligible()?'会员仅绑定当前浏览器资料。':
+   license?.status==='other_install'?'请切回原浏览器资料，或联系客服核查绑定。':
+   license?.status==='revoked'?'如有疑问，请联系客服核查授权。':'';
+  $('sub-state').hidden=!$('sub-state').textContent;
   renderSubscription(active);
   // Never infer a previous order's price from the current catalog, even if
   // that order was created by another tab or an older extension build.
@@ -330,6 +447,9 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
   buy.textContent=busy&&!pairing?'正在打开…':pending?'返回原收银台':recurring(plan)?'开通连续包月 · '+amount(plan)+'/月':plan?'前往付款 · '+amount(plan)+' / '+plan.days+' 天':planIssue?'套餐暂不可用':'正在获取套餐…';
   const message=$('payment-status');
   message.textContent=editing?'':issue||(refund&&order==='confirming'?'正在重新核对订单。':active&&!card&&!license.offline&&order==='claimed'?'付款已确认，会员已开通。':!active?paymentMessage(receipt):'')||(eligible()&&order==='idle'?planIssue:'');
+  if(suspended&&order!=='idle'&&!issue)
+   message.textContent=['confirming','claimed'].includes(order)?'已有付款记录，请提供订单号由客服核查。':
+    '请先联系客服核对原订单，暂勿继续支付。';
   message.hidden=!message.textContent;
   transfer.hidden=!canPair();
   if(transfer.hidden)clearPair();
@@ -394,6 +514,7 @@ export function initBilling({panel=false,onAccess=()=>{}}={}){
    }
    mustRecheck=!!receiptError;issue='';
    license=next;onAccess(next);
+   if(!embedded&&fresh&&!cardLookup())updateSupportId(true);
    if(receiptError){issue='订单状态暂时无法确认，请重新检查。';return;}
    if(!embedded&&eligible()&&order==='idle'&&(!plan||fresh))loadPlans();
   }catch{

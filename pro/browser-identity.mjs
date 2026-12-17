@@ -44,6 +44,15 @@ async function readOrCreate(){
 export function browserIdentity(){
  return identityPromise??=readOrCreate().catch(()=>{identityPromise=undefined;throw failure();});
 }
+// Customer support looks up the existing installation, never a newly generated
+// identifier. Do not return the key pair or any proof of membership to the UI.
+export async function supportInstallId(){
+ const db=await open();
+ try{
+  const current=await record(db);
+  return current?validate(current).installId:null;
+ }finally{db.close();}
+}
 export async function signChallenge(privateKey,challenge){
  try{
   const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,new TextEncoder().encode(challenge));

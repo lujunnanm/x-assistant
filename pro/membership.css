@@ -1,0 +1,137 @@
+/* Only the standalone membership page. Keep global panel and X styles intact. */
+body.membership {
+ --paper:#25272c; --rule:#ffffff20; --faint:#b5bac6; --gold:#ffda95;
+ padding:clamp(16px,6vh,64px) clamp(10px,3vw,32px);
+ background:radial-gradient(ellipse at 50% 0%,#36393f,transparent 74%),#191b1f;
+ font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+body.membership main.license {
+ max-width:720px; padding:24px 32px 28px; gap:0 16px; margin:auto;
+ border:1px solid var(--rule); border-radius:22px; background:var(--paper);
+ box-shadow:0 18px 55px #0003;
+}
+.membership .license::after,.membership .license :is(button,.button)::after {display:none}
+.membership .license :is(button,.button){
+ border:1px solid #ffffff2e; border-radius:10px; box-shadow:none; text-shadow:none;
+ transition:background-color .15s,border-color .15s;
+}
+.membership .license :is(button,.button,summary,a):focus-visible{outline:3px solid var(--ice);outline-offset:3px}
+.membership main.license .page-header {border:0; padding:0;display:flex;align-items:center;justify-content:space-between}
+.membership main.license .page-header h2 {border-left:1px solid #ffffff36; font-size:21px; font-weight:650}
+.membership .license .page-header a {gap:6px;font-size:14px;color:#d7dbe4;background:none;border:0;padding-inline:8px}
+.membership .license .page-header a:hover {color:#fff;background:#ffffff0b}
+.membership main.license > section.payment-shell {margin-top:20px}
+.membership #contact-support {background:none; border:0; font-size:14px; color:#f5f6f9}
+.membership #contact-support .ds-member-summary {
+ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 16px; padding:18px 20px;
+ background:#ffffff07; border:1px solid var(--rule); border-radius:15px;
+}
+.membership #contact-support .ds-top {grid-column:1; justify-content:flex-start; gap:6px 12px}
+.membership #state {display:inline-flex;align-items:center;gap:10px;flex:0 1 auto;margin:0;font-size:19px;font-weight:650;line-height:1.4;color:var(--ink)}
+.membership #contact-support .ds-badge {font-size:13px;line-height:1.5;color:var(--faint);padding:0;background:none;border:0}
+.membership #contact-support .ds-member-summary p {grid-column:1/-1;max-width:none; margin:6px 0 0;color:#d7dae1;font-size:14px;line-height:1.65}
+.membership #contact-support #member-countdown {grid-column:1/-1;margin:8px 0 0;color:var(--gold)}
+.membership #contact-support .ds-help {grid-column:2;grid-row:1;justify-content:flex-start;gap:8px;margin:0}
+.membership #contact-support :is(#support-open,#refresh) {font-size:14px;font-weight:600;padding:8px 14px;min-height:40px}
+.membership #contact-support #refresh {background:transparent;color:#e3e5eb}
+.membership #contact-support #refresh:not(:disabled):hover {background:#ffffff0e}
+.membership #contact-support[data-membership=active] #state {color:#9aebc9}
+.membership #contact-support[data-membership=suspended] .ds-member-summary {
+ grid-template-columns:1fr; padding:22px 24px; border-color:#ecc58542;
+ background:linear-gradient(110deg,#42372a 0%,#34302c 57%,#322f2d);
+}
+.membership #contact-support[data-membership=suspended] #state {font-size:22px;color:var(--gold)}
+.membership #contact-support[data-membership=suspended] #state::before {
+ content:""; width:26px; height:26px; border-radius:50%;
+ background:linear-gradient(#49341b 0 0) 9px 50%/3px 11px no-repeat,
+            linear-gradient(#49341b 0 0) 15px 50%/3px 11px no-repeat,var(--gold);
+}
+.membership #contact-support[data-membership=suspended] .ds-top {justify-content:space-between;margin-bottom:6px}
+.membership #contact-support[data-membership=suspended] .ds-badge {color:#d6c9b8}
+.membership #contact-support[data-membership=suspended] #sub-state {font-size:15px;color:#f4eee6}
+.membership #contact-support[data-membership=suspended] #support-prep {color:#d9cbb9;font-size:14px}
+.membership #contact-support[data-membership=suspended] .ds-help {grid-row:auto;grid-column:1;margin-top:18px;gap:12px}
+.membership #contact-support[data-membership=suspended] #support-open {
+ background:var(--gold); color:#39270e; border-color:transparent; font-size:15px;
+ min-height:44px; padding-inline:22px; font-weight:680;
+}
+.membership #contact-support[data-membership=suspended] #support-open:hover {background:#ffe5b3}
+.membership #contact-support[data-membership=suspended] #refresh {min-height:44px;padding-inline:18px}
+.membership #contact-support #support-request {font-size:13px;color:var(--gold);text-align:left}
+.membership #contact-support .ds-support-id {
+ grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;
+ gap:2px 15px;align-items:center;text-align:left;margin:15px 0 5px;
+ border:1px solid #f5dfbd24;border-radius:10px;background:#09090930;padding:10px 14px;
+}
+.membership .ds-support-id span {font-size:12px;color:#d7cdbc}
+.membership .ds-support-id code {
+ grid-column:1;min-width:0;user-select:all;word-break:normal;overflow-wrap:anywhere;text-wrap:balance;font:500 14px/1.5 ui-monospace,"SFMono-Regular",monospace;
+ color:#f9f7f2;letter-spacing:.01em;
+}
+.membership #contact-support .ds-support-id button {
+ grid-column:2;grid-row:1/3;min-height:36px;color:#ffe2ac;font-size:13px;padding:6px 12px;border-color:#efcc862e;
+}
+.membership .ds-support-id small {grid-column:1/-1;font-size:13px;color:var(--ice)}
+.membership .ds-support-id small:empty {display:none}
+.membership #contact-support #dialog-id {grid-template-columns:1fr;margin-top:14px}
+.membership #contact-support #dialog-id button {grid-column:1;grid-row:auto;margin-top:6px}
+.membership #contact-support #dialog-id code {font-size:12px}
+.membership #support-dialog .ds-support-mail a {color:#a9f3cf}
+.membership #contact-support #price-reference {
+ margin:18px 0 0; border-width:0 0 1px; border-color:var(--rule); border-radius:0;
+ padding:0 0 10px; max-height:none; overflow:visible; background:none;
+}
+.membership #price-reference summary {font-weight:600; list-style:none; display:flex;gap:8px;padding:8px 0;font-size:15px}
+.membership #price-reference summary::-webkit-details-marker {display:none}
+.membership #price-reference summary::before {
+ content:"";display:block;width:7px;height:7px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);
+ transform:rotate(-45deg);margin:0 3px;
+}
+.membership #price-reference[open] summary::before {transform:rotate(45deg) translate(-2px,-2px)}
+.membership #price-reference summary span {margin-left:auto;font-size:13px;font-weight:400;color:var(--faint)}
+.membership #price-reference ul {padding:0;list-style:none;margin:4px 0}
+.membership #price-reference li {display:grid;grid-template-columns:105px 1fr auto;align-items:center;gap:4px 10px;padding:12px 0;border-top:1px solid var(--rule)}
+.membership #price-reference li span,.membership #contact-support #price-reference p {color:var(--faint);font-size:13px}
+.membership #price-reference li b {font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.membership #contact-support .ds-benefits {border:0;background:none;font-size:14px;gap:8px;margin:19px 0 12px;padding:0}
+.membership #contact-support .ds-benefits div {grid-template-columns:42px minmax(0,1fr);gap:12px}
+.membership #contact-support .ds-benefits dt {font-weight:650}
+.membership #contact-support .ds-benefits dd {color:#e1e4eb}
+.membership #contact-support :is(.ds-key-note,#billing-note) {background:none;padding:0;margin:12px 0 0;max-width:none;line-height:1.65;font-size:13px;color:var(--faint)}
+.membership #contact-support #billing-note {padding-bottom:14px;border-bottom:1px solid var(--rule);border-radius:0}
+.membership #contact-support #plan-notice {line-height:1.6;font-size:13px}
+.membership #contact-support :is(.ds-plan,.ds-currency)[aria-pressed=true] {border-color:var(--gold);background:#ffda9510}
+.membership #contact-support button.ds-currency[aria-pressed=true] {color:var(--gold)}
+.membership #contact-support button.ds-primary {min-height:46px;font-size:16px;font-weight:650}
+.membership #ds-api-guide {margin:18px 0 0}
+@media (max-width:680px) {
+ body.membership main.license {padding:20px;column-gap:10px}
+ .membership #contact-support .ds-member-summary {grid-template-columns:1fr;padding:16px}
+ .membership #contact-support .ds-help {grid-row:auto;grid-column:1;margin-top:12px}
+ .membership #contact-support[data-membership=suspended] .ds-member-summary {padding:18px}
+ .membership #price-reference li {grid-template-columns:minmax(0,1fr) auto}
+ .membership #price-reference li span {grid-column:1/-1;grid-row:2}
+ .membership #price-reference li b {font-size:14px}
+}
+@media (max-width:500px) {
+ body.membership {padding:10px 8px}
+ body.membership main.license {grid-template-columns:1fr; padding:16px; row-gap:0; border-radius:16px}
+ .membership .license .license-brand {display:none}
+ .membership main.license .page-header h2 {border:0;padding:0;font-size:20px}
+ .membership .license .page-header a {padding-inline:4px;font-size:13px}
+ .membership main.license > section.payment-shell {margin-top:10px}
+ .membership #contact-support[data-membership=suspended] #state {font-size:19px}
+ .membership #contact-support[data-membership=suspended] .ds-help {display:flex;gap:8px}
+ .membership #contact-support[data-membership=suspended] :is(#support-open,#refresh) {flex:1 0 auto;padding-inline:8px;font-size:14px}
+ .membership #contact-support[data-membership=suspended] #support-open {flex-grow:2}
+ .membership #contact-support .ds-benefits div {gap:6px}
+ .membership #contact-support .ds-support-id {gap:5px;padding:10px}
+ .membership #contact-support .ds-support-id code {grid-column:1/-1;font-size:12px}
+ .membership #contact-support .ds-support-id button {grid-row:1;min-height:32px;padding:4px 8px}
+}
+@media (prefers-reduced-motion:reduce) {
+ .membership .license :is(button,.button) {transition:none}
+}
+@media (forced-colors:active) {
+ .membership #contact-support[data-membership=suspended] #state::before {display:none}
+}

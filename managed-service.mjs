@@ -11,20 +11,27 @@ export const FOLLOWBACK_RESTART_DELAY=RESTART_DELAY;
 const FOLLOWBACK_RATE_DELAY=30*60000;
 const TAB_CLOSE_TIMEOUT_MS=5000;
 const FOLLOWBACK_WATCHDOG_ERRORS=new Set(['WORKER_CREATE_FAILED','WORKER_DISCARDED','WORKER_UNRESPONSIVE','WORKER_NOT_READY','WORKER_CLOSED']);
-const FOLLOWBACK_PRESERVE=new Set(['ACCOUNT_CHANGED','PAGE_CHANGED','LOGIN_REQUIRED','RESIDUAL_DRAFT','RESIDUAL_POPUP','MANUAL_PAUSE','FOLLOW_LIMIT','FOLLOWBACK_CLOSE_FAILED']);
+// 回关只在重开解决不了的情况下保留原页：账号不对、未登录、手动暂停、平台关注上限。
+// 页面跳走、残留草稿或弹窗、原页关不掉，都按其他模块一样强制重开。
+const FOLLOWBACK_PRESERVE=new Set(['ACCOUNT_CHANGED','LOGIN_REQUIRED','MANUAL_PAUSE','FOLLOW_LIMIT']);
 const MANUAL_ONLY=new Set(['ACCOUNT_CHANGED','ACCOUNT_MISMATCH','PAGE_CHANGED','MANUAL_PAUSE','LOGIN_REQUIRED',
  'AUTH','AUTH_FAILED','UNAUTHORIZED','FORBIDDEN','MISSING_KEY','RESIDUAL_DRAFT','RESIDUAL_POPUP',
  'SEND_UNKNOWN','WORKER_REPLACED','WORKER_REPLACING','WORKER_CLOSE_TIMEOUT','WORKER_CLOSE_UNCONFIRMED','WORKER_PROBE_TIMEOUT',
  'CONTEXT_RELOAD_REQUIRED','RECOVERY_EXHAUSTED','PLATFORM_REJECTED','POST_DUPLICATE','FOLLOW_LIMIT']);
-// 发帖、回帖：报错满 3 分钟或点按钮时，一律关闭原工作页、新开工作页继续运行。
-// 草稿、弹窗、Ego 取消固定/关闭回执丢失等页面层面的问题不再让模块永久停住；
-// 只有未确认的发送结果、账号/登录/鉴权问题和平台限流仍需等待或人工处理。
-export const FORCE_RESTART=new Set(['posting','notifications']);
+// 四个模块（发帖、互动、回帖、回关）：报错满 3 分钟或点图标时，一律关闭原工作页、新开工作页继续运行。
+// 草稿、弹窗、页面跳走、Ego 取消固定/关闭回执丢失等页面层面的问题不再让模块永久停住。
+// 原页已离开 X，或浏览器重启后标签身份无法确认时，不关闭它（可能已是用户自己的页面），
+// 只解除绑定，再新开工作页。只有在途/未确认的发送、账号/登录/鉴权问题和平台限流仍需等待或人工处理。
+export const FORCE_RESTART=new Set(['posting','interaction','notifications','followback']);
 const RESTART_RECOVERABLE=new Set(['RESIDUAL_DRAFT','RESIDUAL_POPUP','CLEANUP_FAILED','WORKER_REPLACED','WORKER_REPLACING',
  'WORKER_CLOSE_TIMEOUT','WORKER_CLOSE_UNCONFIRMED','WORKER_PROBE_TIMEOUT','WORKER_PROBE_FAILED','WORKER_REPAIR_FAILED',
  'WORKER_DRAINING','PAGE_CHANGED','PAGE_NOT_READY','CONTEXT_RELOAD_REQUIRED','RECOVERY_EXHAUSTED','POST_DUPLICATE','WATCHDOG_RESTART_FAILED']);
 const PROBE_SKIPPABLE=new Set(['RESIDUAL_DRAFT','RESIDUAL_POPUP','PAGE_NOT_READY','WORKER_REPLACED','WORKER_PROBE_TIMEOUT','WORKER_PROBE_FAILED']);
-const forced=(module,w)=>FORCE_RESTART.has(module)&&!w?.unverifiedTab;
+const forced=module=>FORCE_RESTART.has(module);
+// A review timeout leaves the target quarantined as unknown in the ledger, so
+// the same like/reply/follow is never repeated; it no longer holds the page.
+const reviewTimedOut=(module,run)=>['interaction','followback'].includes(module)&&run?.active===false&&run.phase==='stopped'&&
+ !!run.runId&&run.resolution?.runId===run.runId&&run.resolution.outcome==='review_timeout';
 const manualOnly=(module,code)=>MANUAL_ONLY.has(code)&&!(FORCE_RESTART.has(module)&&RESTART_RECOVERABLE.has(code));
 const xOrBlank=url=>url==='about:blank'||/^https:\/\/x\.com(?:\/|$)/.test(url||'');
 const missingTab=(error,id)=>new RegExp('^No tab with id: '+id+'[.]?$','i').test(error?.message||'');
@@ -324,7 +331,7 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
  }
  async function assertNoSubmission(module,run){
   const holder=(await read(ACTION_GATE_KEY))?.holder;
-  if(unsettled(run)||holder&&holder.module===module)
+  if(unsettled(run)&&!reviewTimedOut(module,run)||holder&&holder.module===module)
    throw failure('SEND_UNKNOWN','原页有在途或待核对操作，保留原页且不开新页');
  }
  async function getTab(id){
@@ -472,24 +479,30 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
   try{
    const tab=await getTab(id);
    if(tab){
-    const blank=worker.code==='WORKER_CREATE_FAILED'&&tab.url==='about:blank'&&!tab.pendingUrl;
-    if(tab.id!==id||pinChanged(worker,tab,state.account)||worker.unverifiedTab||tab.pendingUrl&&tab.pendingUrl!==tab.url||
-       Object.entries(state.workers).some(([m,w])=>m!=='followback'&&w.tabId===id)||
-       !blank&&!policy.isFollowbackPage(tab.url,state.account)||
-       run?.active&&(run.owner!==id||validAccount(run.account)!==state.account))
-     throw failure('FOLLOWBACK_CLOSE_FAILED','原回关工作页的归属或状态未确认，保留原页');
-    if(!blank){
-     if(!prepareWorkerRepair)throw failure('FOLLOWBACK_CLOSE_FAILED','无法核对原工作页，保留原页');
-     await boundedTab(()=>prepareWorkerRepair(tab,state.account,{module:'followback',replaceTab:true,documentId:worker.documentId}),
-      'WORKER_PROBE_TIMEOUT','回关工作页核对超时，保留原页');
+    if(run?.active&&(run.owner!==id||validAccount(run.account)!==state.account))
+     throw failure('FOLLOWBACK_CLOSE_FAILED','原回关任务的归属未确认，保留原页');
+    // Not provably ours any more (left X, another module, ID after a browser
+    // restart): leave that page alone and open a fresh follow-back page.
+    const foreign=tab.id!==id||worker.unverifiedTab||Object.entries(state.workers).some(([m,w])=>m!=='followback'&&w.tabId===id)||
+     !xOrBlank(tab.url)&&!xOrBlank(tab.pendingUrl);
+    await assertNoSubmission('followback',await runtimeFor('followback'));
+    if(foreign){
+     lifecycle(state,'followback','failure_tab_released',worker,{url:String(tab.url||'').slice(0,120)});
+     worker.tabId=null;delete worker.closedTabId;delete worker.detachedByService;delete worker.pinnedByService;
+     worker.retryAt=Math.max(worker.retryAt,now()+(worker.retryReason==='rate_limit'?FOLLOWBACK_RATE_DELAY:FOLLOWBACK_RESTART_DELAY));
+     return;
     }
+    if(prepareWorkerRepair&&tab.url!=='about:blank'&&!tab.discarded){
+     try{
+      await boundedTab(()=>prepareWorkerRepair(tab,state.account,{module:'followback',replaceTab:true,documentId:worker.documentId}),
+       'WORKER_PROBE_TIMEOUT','回关工作页核对超时');
+     }catch(e){if(e.code==='ACCOUNT_CHANGED')throw e;}
+    }
+    try{await beforeWorkerRestart(tab,state.account,{module:'followback'});}catch{}
     const latest=await runtimeFor('followback');
     await assertNoSubmission('followback',latest);
-    if(['runId','owner','account','phase','revision'].some(key=>latest?.[key]!==run?.[key]))
-     throw failure('FOLLOWBACK_CLOSE_FAILED','核对期间回关任务发生变化，未关闭原页');
     const checked=await tabs.get(id);
-    if(checked.id!==id||pinChanged(worker,checked,state.account)||checked.windowId!==tab.windowId||checked.url!==tab.url||checked.pendingUrl&&checked.pendingUrl!==checked.url)
-     throw failure('FOLLOWBACK_CLOSE_FAILED','原回关工作页已切换，保留原页');
+    if(checked.id!==id)throw failure('FOLLOWBACK_CLOSE_FAILED','原回关工作页身份变化，保留原页');
     await closeOwnedTab(checked,state,'followback',worker,run);
    }
   }catch(e){
@@ -606,11 +619,10 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
    }
    if(module==='interaction'&&needsReview(runtime)){
     if(await expireInteractionReview?.(runtime,state.account,now())){
-     // A timeout is not confirmation. Never abandon a fixed work page
-     // that may still contain the original draft or pending submission.
+     // The target stays quarantined as unknown, so nothing is re-sent. Drain the
+     // old pin through the forced restart (draft saved, send gate checked).
      if(ownedPin(worker)){
       state.workers[module]=retainPins({interaction:worker}).interaction;
-      Object.assign(state.workers[module],{code:'SEND_UNKNOWN',error:'原互动页待核对，未另开固定页'});
       changed=true;continue;
      }
      if(worker){delete state.workers[module];await save(state);notify({workers:{interaction:worker}});}
@@ -818,7 +830,9 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
       !['SERVICE_DISABLED','MODULE_DISABLED','SOURCE_CHANGED','OUTSIDE_WORKING_HOURS','OUTSIDE_WINDOW'].includes(msg.code)){
     const protect=FOLLOWBACK_PRESERVE.has(msg.code)||['draft','authentication','platform_restriction'].includes(classification.reason);
     if(protect){
-     Object.assign(worker,{status:'blocked',error:message,code:FOLLOWBACK_PRESERVE.has(msg.code)?msg.code:'FOLLOWBACK_CLOSE_FAILED',retryAt:null});
+     const held=FOLLOWBACK_PRESERVE.has(msg.code)?msg.code:classification.reason==='authentication'?'LOGIN_REQUIRED':
+      classification.reason==='platform_restriction'?'FOLLOW_LIMIT':classification.reason==='draft'?'RESIDUAL_DRAFT':'FOLLOWBACK_CLOSE_FAILED';
+     Object.assign(worker,{status:'blocked',error:message,code:held,retryAt:null});
      delete worker.restartAt;delete worker.failureSince;
      await save(state);
     }else if(msg.code==='SEND_UNKNOWN'&&!knownRate&&
@@ -995,15 +1009,16 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
    }catch{return false;}
   };
   let preserve=false;
+  let release=false;
   if(tab&&force){
    // Our own worker tab: drafts, popups, an Ego-detached pin, a stale route or
    // a missing documentId no longer keep the module down. Only the send gate,
    // an unknown result and a different logged-in account still stop here.
-   if(tab.id!==old.tabId)throw failure('WORKER_REPLACED','原工作页身份未确认，保留原页');
-   if(!xOrBlank(tab.url)&&!xOrBlank(tab.pendingUrl))
-    throw failure('WORKER_REPLACED','原工作页已离开 X，可能被改作他用；请手动关闭旧页，再点重开');
+   // A page that left X, or a tab ID not re-verified after a browser restart,
+   // may now be the user's own page: keep it open, only drop our binding.
+   release=tab.id!==old.tabId||!!old.unverifiedTab||!xOrBlank(tab.url)&&!xOrBlank(tab.pendingUrl);
    await assertNoSubmission(module,run);
-   if(prepareWorkerRepair&&xOrBlank(tab.url)&&tab.url!=='about:blank'&&!tab.discarded){
+   if(!release&&prepareWorkerRepair&&xOrBlank(tab.url)&&tab.url!=='about:blank'&&!tab.discarded){
     try{
      await boundedTab(()=>prepareWorkerRepair(tab,state.account,{module,replaceTab:true,documentId:old.documentId,settledReply}),
       'WORKER_PROBE_TIMEOUT','原工作页核对超时');
@@ -1013,7 +1028,7 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
     }
    }
    // Keep a copy of any draft text before the page is closed.
-   try{await beforeWorkerRestart(tab,state.account,{module});}catch{}
+   if(!release)try{await beforeWorkerRestart(tab,state.account,{module});}catch{}
    if(indicator.aiRetry&&!(await readIndicator(run)).aiRetry)throw failure('NO_REPAIR_NEEDED','AI 请求已恢复，无需重开');
   }else if(tab){
    const blank=old.code==='WORKER_CREATE_FAILED'&&tab.url==='about:blank'&&!tab.pendingUrl;
@@ -1082,7 +1097,9 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
    if(tab){
     if(typeof tabs.remove!=='function')throw Error('无法关闭旧工作页');
     const checked=await getTab(old.tabId);
-    if(checked&&force){
+    if(checked&&force&&release){
+     lifecycle(state,module,'forced_release',old,{url:String(checked.url||'').slice(0,120)});
+    }else if(checked&&force){
      if(checked.id!==tab.id)throw failure('WORKER_REPLACED','核对期间原工作页身份变化，保留原页');
      await closeOwnedTab(checked,state,module,worker,run,settledReply);
     }else if(checked){
@@ -1093,7 +1110,10 @@ export function createManagedService({read,write,tabs,alarms,runtimeFor,retireMi
      if(!preserve)await closeOwnedTab(checked,state,module,worker,run,settledReply);
     }
    }
-   if(preserve){
+   if(release){
+    // Left open and no longer ours: forget it entirely.
+    delete worker.closedTabId;delete worker.pinnedByService;
+   }else if(preserve){
     lifecycle(state,module,keepInteractionTab?'retained_interaction_released':'retained_reply_released',old);
     delete worker.closedTabId;delete worker.pinnedByService;
    }else worker.closedTabId=old.tabId??old.closedTabId;
